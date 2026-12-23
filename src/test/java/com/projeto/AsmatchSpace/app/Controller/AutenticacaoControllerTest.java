@@ -44,8 +44,32 @@ class AutenticacaoControllerTest {
     }
 
     private ResultActions login(String senha) throws Exception {
-        return mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"login\":\"a@x.com\",\"senha\":\"" + senha + "\"}"));
+        return enviar("{\"login\":\"a@x.com\",\"senha\":\"" + senha + "\"}");
+    }
+
+    private ResultActions enviar(String json) throws Exception {
+        return mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private void recusa(String mensagem, String json) throws Exception {
+        enviar(json).andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensagem").value(mensagem));
+    }
+
+    @Test
+    void semEmailOuSenhaResponde400SemConferirASenha() throws Exception {
+        recusa("E-mail é obrigatório", "{\"senha\":\"certa\"}");
+        recusa("E-mail é obrigatório", "{\"login\":null,\"senha\":\"certa\"}");
+        recusa("E-mail é obrigatório", "{\"login\":\"  \",\"senha\":\"certa\"}");
+        recusa("Senha é obrigatória", "{\"login\":\"a@x.com\"}");
+        recusa("Senha é obrigatória", "{\"login\":\"a@x.com\",\"senha\":\"  \"}");
+        enviar("{}").andExpect(status().isBadRequest());
+        verify(manager, never()).authenticate(any());
+    }
+
+    @Test
+    void pedidoIncompletoNaoGastaTentativa() throws Exception {
+        for (int i = 0; i < 15; i++) enviar("{\"login\":\"a@x.com\"}").andExpect(status().isBadRequest());
+        login("certa").andExpect(status().isOk());
     }
 
     @Test
