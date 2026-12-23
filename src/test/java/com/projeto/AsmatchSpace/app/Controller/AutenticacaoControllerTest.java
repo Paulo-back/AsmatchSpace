@@ -30,8 +30,9 @@ class AutenticacaoControllerTest {
             .setControllerAdvice(new TratadorDeErros())
             .build();
 
+    private final Cliente cliente = mock(Cliente.class);
+
     AutenticacaoControllerTest() {
-        Cliente cliente = mock(Cliente.class);
         when(cliente.getAtivo()).thenReturn(true);
         Usuario usuario = new Usuario("a@x.com", "hash");
         usuario.setCliente(cliente);
@@ -54,6 +55,13 @@ class AutenticacaoControllerTest {
                 .andExpect(jsonPath("$.mensagem").value(
                         "Muitas tentativas de login. Aguarde até 15 minutos e tente novamente."));
         verify(manager, times(10)).authenticate(any());
+    }
+
+    @Test
+    void contaDesativadaNaoRecebeToken() throws Exception {
+        when(cliente.getAtivo()).thenReturn(false);
+        login("certa").andExpect(status().isForbidden());
+        verify(tokens, never()).gerarToken(any());
     }
 
     @Test

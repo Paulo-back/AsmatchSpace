@@ -1,5 +1,6 @@
 package com.projeto.AsmatchSpace.app.Domain.CadastroUsuario;
 
+import com.projeto.AsmatchSpace.app.Domain.Usuario.RegraDeSenha;
 import com.projeto.AsmatchSpace.app.Domain.endereco.DadosEndereco;
 import com.projeto.AsmatchSpace.app.Domain.endereco.Endereco;
 import jakarta.persistence.Embedded;
@@ -41,7 +42,7 @@ public record DadosCadastroCliente(
         String cpf,
 
         @NotBlank(message = "Senha é obrigatória")
-        @Size(min = 8, message = "Senha deve ter no mínimo 8 caracteres")
+        @Size(min = RegraDeSenha.MINIMO, message = RegraDeSenha.MENSAGEM)
 //        @Pattern(
 //                regexp = "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[@$!%*#?&]).{8,}$",
 //                message = "Senha deve ter no mínimo 8 caracteres, incluindo letra, número e caractere especial")

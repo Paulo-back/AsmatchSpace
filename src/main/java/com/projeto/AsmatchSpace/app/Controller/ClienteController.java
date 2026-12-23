@@ -5,6 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.Usuario.Role;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import com.projeto.AsmatchSpace.app.Security.TokenService;
+import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -123,7 +124,10 @@ public class ClienteController {
 
         // Valida senha atual
         if (!passwordEncoder.matches(dados.senhaAtual(), usuario.getSenha())) {
-            return ResponseEntity.status(400).body("Senha atual incorreta");
+            throw new ValidacaoException("Senha atual incorreta");
+        }
+        if (!dados.novaSenha().equals(dados.confirmarSenha())) {
+            throw new ValidacaoException("As senhas não coincidem");
         }
 
         usuario.setSenha(passwordEncoder.encode(dados.novaSenha()));

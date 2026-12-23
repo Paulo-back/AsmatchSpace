@@ -83,6 +83,11 @@ public class Usuario implements UserDetails {
         return true;
     }
 
+    /** Conta desativada não entra nem continua usando um token já emitido. */
+    public boolean contaAtiva() {
+        return cliente != null && Boolean.TRUE.equals(cliente.getAtivo());
+    }
+
     public void definirCodigoRecuperacao(String codigo, java.time.LocalDateTime expiracao) {
         this.codigoRecuperacao = codigo;
         this.codigoExpiracao = expiracao;

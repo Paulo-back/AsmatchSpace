@@ -43,7 +43,7 @@ public class AutenticacaoController {
         var usuario = (Usuario) authentication.getPrincipal();
 
         // ✅ Bloqueia login de contas desativadas
-        if (!usuario.getCliente().getAtivo()) {
+        if (!usuario.contaAtiva()) {
             throw new ContaDesativadaException();
         }
 

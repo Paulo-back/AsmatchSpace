@@ -37,8 +37,8 @@ public class SecurityFilter extends OncePerRequestFilter {
                 Usuario usuario = repository.findByLogin(login)
                         .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado: " + login));
 
-                // Invalida tokens emitidos antes da última troca de senha
-                if (tokenEmitidoAntesDaTrocaDeSenha(tokenJWT, usuario)) {
+                // Recusa contas desativadas e tokens emitidos antes da última troca de senha
+                if (!usuario.contaAtiva() || tokenEmitidoAntesDaTrocaDeSenha(tokenJWT, usuario)) {
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
                     return;
