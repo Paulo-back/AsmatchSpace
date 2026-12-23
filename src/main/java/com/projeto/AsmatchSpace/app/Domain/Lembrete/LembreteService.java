@@ -74,6 +74,7 @@ public class LembreteService {
         return instanciaRepository
                 .findAllByTemplateClienteIdAndDataInstancia(cliente.getId(), hoje)
                 .stream()
+                .filter(LembreteService::visivel)
                 .map(DadosInstanciaDoDia::new)
                 .toList();
     }
@@ -85,6 +86,7 @@ public class LembreteService {
                 .map(t -> {
                     String statusHoje = instanciaRepository
                             .findByTemplateIdAndDataInstancia(t.getId(), hoje)
+                            .filter(LembreteService::visivel)
                             .map(i -> i.getStatus().name())
                             .orElse(null);
                     return new DadosDetalhamentoTemplate(t, statusHoje);
@@ -93,11 +95,21 @@ public class LembreteService {
     }
 
     public LembreteInstancia atualizarStatus(Long instanciaId, StatusInstancia novoStatus, Cliente cliente) {
-        var instancia = instanciaRepository.findById(instanciaId)
-                .orElseThrow(() -> new RuntimeException("Instância não encontrada"));
-        verificarDono(instancia.getTemplate().getCliente().getId(), cliente.getId());
+        var instancia = buscarInstancia(instanciaId, cliente);
         instancia.setStatus(novoStatus);
         return instanciaRepository.save(instancia);
+    }
+
+    private LembreteInstancia buscarInstancia(Long instanciaId, Cliente cliente) {
+        var instancia = instanciaRepository.findById(instanciaId)
+                .filter(LembreteService::visivel)
+                .orElseThrow(() -> new RuntimeException("Instância não encontrada"));
+        verificarDono(instancia.getTemplate().getCliente().getId(), cliente.getId());
+        return instancia;
+    }
+
+    private static boolean visivel(LembreteInstancia instancia) {
+        return instancia.getStatus() != StatusInstancia.EXCLUIDO;
     }
 
     private void verificarDono(Long donoId, Long clienteId) {
@@ -146,22 +158,20 @@ public class LembreteService {
                 .findAllByTemplateClienteIdAndDataInstanciaBetweenOrderByDataInstanciaDescHorarioEfetivoAsc(
                         cliente.getId(), inicio, hoje)
                 .stream()
+                .filter(LembreteService::visivel)
                 .map(DadosInstanciaDoDia::new)
                 .toList();
     }
-    // Apaga só a instância de um dia específico
+    // Remove só um dia: a linha continua no banco, senão a próxima listagem recriaria o dia
     public void deletarInstancia(Long instanciaId, Cliente cliente) {
-        var instancia = instanciaRepository.findById(instanciaId)
-                .orElseThrow(() -> new RuntimeException("Instância não encontrada"));
-        verificarDono(instancia.getTemplate().getCliente().getId(), cliente.getId());
-        instanciaRepository.delete(instancia);
+        var instancia = buscarInstancia(instanciaId, cliente);
+        instancia.setStatus(StatusInstancia.EXCLUIDO);
+        instanciaRepository.save(instancia);
     }
 
     // Apaga esta e todas as futuras — mantém histórico passado
     public void deletarInstanciaEFuturas(Long instanciaId, Cliente cliente) {
-        var instancia = instanciaRepository.findById(instanciaId)
-                .orElseThrow(() -> new RuntimeException("Instância não encontrada"));
-        verificarDono(instancia.getTemplate().getCliente().getId(), cliente.getId());
+        var instancia = buscarInstancia(instanciaId, cliente);
 
         LocalDate dataCorte = instancia.getDataInstancia();
         Long templateId = instancia.getTemplate().getId();
