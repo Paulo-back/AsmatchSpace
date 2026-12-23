@@ -34,6 +34,8 @@ public class Usuario implements UserDetails {
 
     private java.time.LocalDateTime codigoExpiracao;
 
+    private int codigoTentativas;
+
     private java.time.LocalDateTime senhaAlteradaEm;
 
     @OneToOne(mappedBy = "usuario", cascade = CascadeType.ALL)
@@ -84,11 +86,24 @@ public class Usuario implements UserDetails {
     public void definirCodigoRecuperacao(String codigo, java.time.LocalDateTime expiracao) {
         this.codigoRecuperacao = codigo;
         this.codigoExpiracao = expiracao;
+        this.codigoTentativas = 0;
     }
 
     public void limparCodigoRecuperacao() {
         this.codigoRecuperacao = null;
         this.codigoExpiracao = null;
+        this.codigoTentativas = 0;
+    }
+
+    /** Conta um erro e cancela o código quando o limite é atingido. */
+    public void registrarErroDeCodigo(int maximoDeTentativas) {
+        if (this.codigoRecuperacao == null) {
+            return;
+        }
+        this.codigoTentativas++;
+        if (this.codigoTentativas >= maximoDeTentativas) {
+            limparCodigoRecuperacao();
+        }
     }
 
     public boolean codigoValido(String codigo) {

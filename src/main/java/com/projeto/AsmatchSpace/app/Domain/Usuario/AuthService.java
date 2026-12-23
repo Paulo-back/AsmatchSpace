@@ -3,6 +3,7 @@ package com.projeto.AsmatchSpace.app.Domain.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
 import com.projeto.AsmatchSpace.app.Security.EmailService;
+import com.projeto.AsmatchSpace.app.Security.LimitadorDeTentativas;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,39 +21,37 @@ public class AuthService {
 
     private static final ZoneId ZONA_SP = ZoneId.of("America/Sao_Paulo");
     private static final int VALIDADE_CODIGO_MINUTOS = 15;
-    private static final int INTERVALO_REENVIO_SEGUNDOS = 60;
+    private static final int MAXIMO_TENTATIVAS_CODIGO = 5;
 
     private final ClienteRepository clienteRepository;
+    private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final LimitadorDeTentativas limitador;
     private final SecureRandom random = new SecureRandom();
 
     public AuthService(ClienteRepository clienteRepository,
+                       UsuarioRepository usuarioRepository,
                        PasswordEncoder passwordEncoder,
-                       EmailService emailService) {
+                       EmailService emailService,
+                       LimitadorDeTentativas limitador) {
         this.clienteRepository = clienteRepository;
+        this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.limitador = limitador;
     }
 
     @Transactional
     public ResponseEntity<?> solicitarCodigoRecuperacao(String email) {
+        // Antes da consulta: o limite vale igual para e-mail cadastrado ou não
+        limitador.registrarPedidoDeCodigo(email);
+
         Optional<Cliente> opt = clienteRepository.findByEmail(email);
 
         if (opt.isPresent()) {
             Usuario usuario = opt.get().getUsuario();
             LocalDateTime agora = LocalDateTime.now(ZONA_SP);
-
-            // Rate limit simples: bloqueia reenvio antes de 60s
-            if (usuario.getCodigoExpiracao() != null) {
-                LocalDateTime ultimoEnvio = usuario.getCodigoExpiracao()
-                        .minusMinutes(VALIDADE_CODIGO_MINUTOS);
-                if (ultimoEnvio.plusSeconds(INTERVALO_REENVIO_SEGUNDOS).isAfter(agora)) {
-                    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                            .body(Map.of("mensagem",
-                                    "Aguarde um minuto antes de solicitar um novo código."));
-                }
-            }
 
             String codigo = String.format("%06d", random.nextInt(1_000_000));
             usuario.definirCodigoRecuperacao(codigo, agora.plusMinutes(VALIDADE_CODIGO_MINUTOS));
@@ -67,14 +66,16 @@ public class AuthService {
 
     @Transactional
     public ResponseEntity<?> redefinirSenhaComCodigo(RedefinirSenhaComCodigoRequest req) {
-        Optional<Cliente> opt = clienteRepository.findByEmail(req.email());
+        Optional<Usuario> opt = usuarioRepository.buscarPorEmailDoClienteComTrava(req.email());
 
-        if (opt.isEmpty() || !opt.get().getUsuario().codigoValido(req.codigo())) {
+        if (opt.isEmpty() || !opt.get().codigoValido(req.codigo())) {
+            // Mesma resposta em todos os casos; no 5º erro o código deixa de valer
+            opt.ifPresent(u -> u.registrarErroDeCodigo(MAXIMO_TENTATIVAS_CODIGO));
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("mensagem", "Código inválido ou expirado."));
         }
 
-        Usuario usuario = opt.get().getUsuario();
+        Usuario usuario = opt.get();
         usuario.setSenha(passwordEncoder.encode(req.novaSenha()));
         usuario.registrarTrocaDeSenha();
         usuario.limparCodigoRecuperacao(); // uso único

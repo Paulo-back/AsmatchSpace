@@ -82,4 +82,20 @@ public class TratadorDeErros {
 
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(erro);
     }
+
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ResponseEntity<ErrosPadroes> tratarMuitasTentativas(
+            MuitasTentativasException ex,
+            HttpServletRequest request) {
+
+        ErrosPadroes erro = new ErrosPadroes(
+                LocalDateTime.now(),
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                "Muitas tentativas",
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(erro);
+    }
 }

@@ -3,10 +3,10 @@ package com.projeto.AsmatchSpace.app.Controller;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.DadosAutenticacao;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Security.DadosTokenJWT;
+import com.projeto.AsmatchSpace.app.Security.LimitadorDeTentativas;
 import com.projeto.AsmatchSpace.app.Security.TokenService;
 import com.projeto.AsmatchSpace.app.exception.ContaDesativadaException;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,18 +19,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/login")
 public class AutenticacaoController {
 
-    @Autowired
-    private AuthenticationManager manager;
+    private final AuthenticationManager manager;
+    private final TokenService tokenService;
+    private final LimitadorDeTentativas limitador;
 
-    @Autowired
-    private TokenService tokenService;
-
+    public AutenticacaoController(AuthenticationManager manager,
+                                  TokenService tokenService,
+                                  LimitadorDeTentativas limitador) {
+        this.manager = manager;
+        this.tokenService = tokenService;
+        this.limitador = limitador;
+    }
 
     @PostMapping
     public ResponseEntity efetuarLogin(@RequestBody @Valid DadosAutenticacao dados) {
+        limitador.registrarTentativaDeLogin(dados.login());
+
         var authenticationToken = new UsernamePasswordAuthenticationToken(
                 dados.login(), dados.senha());
         var authentication = manager.authenticate(authenticationToken);
+        limitador.registrarLoginComSucesso(dados.login());
 
         var usuario = (Usuario) authentication.getPrincipal();
 
