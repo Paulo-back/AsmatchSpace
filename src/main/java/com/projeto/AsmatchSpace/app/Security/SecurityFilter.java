@@ -9,13 +9,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
 
 @Component
 public class SecurityFilter extends OncePerRequestFilter {
@@ -31,27 +30,11 @@ public class SecurityFilter extends OncePerRequestFilter {
         String tokenJWT = recuperarToken(request);
 
         if (tokenJWT != null) {
-            try {
-                String login = tokenService.getSubject(tokenJWT);
-
-                Usuario usuario = repository.findByLogin(login)
-                        .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado: " + login));
-
-                // Recusa contas desativadas e tokens emitidos antes da última troca de senha
-                if (!usuario.contaAtiva() || tokenEmitidoAntesDaTrocaDeSenha(tokenJWT, usuario)) {
-                    SecurityContextHolder.clearContext();
-                    filterChain.doFilter(request, response);
-                    return;
-                }
-
-                var authentication = new UsernamePasswordAuthenticationToken(
-                        usuario, null, usuario.getAuthorities());
-
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-
-            } catch (Exception e) {
-                // Token inválido, expirado ou usuário não existe mais
-                SecurityContextHolder.clearContext();
+            SecurityContextHolder.clearContext();
+            Usuario usuario = usuarioDoToken(tokenJWT);
+            if (usuario != null) {
+                SecurityContextHolder.getContext().setAuthentication(
+                        new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities()));
             }
         }
 
@@ -66,11 +49,31 @@ public class SecurityFilter extends OncePerRequestFilter {
         return null;
     }
 
-    private boolean tokenEmitidoAntesDaTrocaDeSenha(String tokenJWT, Usuario usuario) {
+    /**
+     * O dono do token, ou null se o token ou a conta não valem mais (a resposta será 401).
+     * Falha do banco não é tratada aqui de propósito: vira 5xx, para o app não encerrar a sessão.
+     */
+    private Usuario usuarioDoToken(String tokenJWT) {
+        String login;
+        Instant emitidoEm;
+        try {
+            login = tokenService.getSubject(tokenJWT);
+            emitidoEm = tokenService.getIssuedAt(tokenJWT);
+        } catch (RuntimeException e) {
+            return null; // token inválido ou expirado
+        }
+
+        // Recusa contas desativadas e tokens emitidos antes da última troca de senha
+        return repository.findByLogin(login)
+                .filter(Usuario::contaAtiva)
+                .filter(usuario -> !emitidoAntesDaTrocaDeSenha(emitidoEm, usuario))
+                .orElse(null);
+    }
+
+    private boolean emitidoAntesDaTrocaDeSenha(Instant iat, Usuario usuario) {
         var senhaAlteradaEm = usuario.getSenhaAlteradaEm();
         if (senhaAlteradaEm == null) return false; // nunca trocou desde a feature
 
-        var iat = tokenService.getIssuedAt(tokenJWT);
         if (iat == null) return false; // token antigo, sem iat — não invalida
 
         // Converte a troca de senha (gravada em horário de SP) para Instant

@@ -5,6 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -74,5 +75,19 @@ class SecurityFilterTest {
         when(tokens.getIssuedAt("jwt")).thenReturn(Instant.now().minusSeconds(60));
         usuario.registrarTrocaDeSenha();
         assertNull(autenticacaoDepoisDoFiltro());
+    }
+
+    @Test
+    void tokenInvalidoOuContaInexistenteNaoEntra() throws Exception {
+        when(usuarios.findByLogin("a@x.com")).thenReturn(Optional.empty());
+        assertNull(autenticacaoDepoisDoFiltro());
+        when(tokens.getSubject("jwt")).thenThrow(new RuntimeException("expirado"));
+        assertNull(autenticacaoDepoisDoFiltro());
+    }
+
+    @Test
+    void falhaDoBancoNaoPareceTokenInvalido() {
+        when(usuarios.findByLogin("a@x.com")).thenThrow(new DataAccessResourceFailureException("banco fora"));
+        assertThrows(DataAccessResourceFailureException.class, this::autenticacaoDepoisDoFiltro);
     }
 }
