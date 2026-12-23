@@ -9,5 +9,7 @@ public record DadosAtualizarLembreteTemplate(
         LocalDate dataInicio,
         LocalDate dataFim,
         TipoRecorrencia tipoRecorrencia,
-        String diasSemana
+        String diasSemana,
+        // dataFim ausente significa "manter"; para apagar, o pedido precisa ser explicito
+        Boolean removerDataFim
 ) {}

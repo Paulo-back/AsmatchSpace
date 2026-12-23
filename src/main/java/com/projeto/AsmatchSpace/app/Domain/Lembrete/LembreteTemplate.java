@@ -6,6 +6,7 @@ import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Objects;
 
 @Entity
 @Table(name = "lembrete_templates")
@@ -45,13 +46,28 @@ public class LembreteTemplate {
         this.cliente         = cliente;
     }
 
-    public void atualizar(DadosAtualizarLembreteTemplate dados) {
+    public void atualizar(DadosAtualizarLembreteTemplate dados, LocalDate hoje) {
+        TipoRecorrencia tipoAnterior = tipoRecorrencia;
+        String diasAnteriores = diasSemana;
+        boolean estavaEncerrado = dataFim != null && dataFim.isBefore(hoje);
+
         if (dados.titulo()          != null) this.titulo          = dados.titulo();
         if (dados.horario()         != null) this.horario         = dados.horario();
         if (dados.dataInicio()      != null) this.dataInicio      = dados.dataInicio();
         if (dados.dataFim()         != null) this.dataFim         = dados.dataFim();
         if (dados.tipoRecorrencia() != null) this.tipoRecorrencia = dados.tipoRecorrencia();
         if (dados.diasSemana()      != null) this.diasSemana      = dados.diasSemana();
+        if (Boolean.TRUE.equals(dados.removerDataFim())) this.dataFim = null;
+
+        boolean mudouTipo = tipoRecorrencia != tipoAnterior;
+        if (mudouTipo && tipoRecorrencia == TipoRecorrencia.NENHUMA) this.dataFim = null;
+
+        // A nova regra nao vale para tras: criaria pendencias em dias que ja passaram
+        boolean mudouRepeticao = mudouTipo
+                || (tipoRecorrencia == TipoRecorrencia.SEMANAL && !Objects.equals(diasSemana, diasAnteriores))
+                || (tipoRecorrencia != TipoRecorrencia.NENHUMA && estavaEncerrado
+                    && (dataFim == null || !dataFim.isBefore(hoje)));
+        if (mudouRepeticao && dataInicio.isBefore(hoje)) this.dataInicio = hoje;
     }
 
     public boolean ativoEm(LocalDate data) {

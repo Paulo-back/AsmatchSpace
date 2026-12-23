@@ -33,6 +33,23 @@ public class LembreteService {
         return template;
     }
 
+    /** Edita o lembrete e leva a mudança às pendências de hoje em diante; o histórico não muda. */
+    public LembreteTemplate atualizarTemplate(Long id, DadosAtualizarLembreteTemplate dados, Cliente cliente) {
+        LocalDate hoje = LocalDate.now(ZONA_BR);
+        var template = buscarTemplatePorId(id, cliente);
+        template.atualizar(dados, hoje);
+
+        for (LembreteInstancia pendente : instanciaRepository
+                .findAllByTemplateIdAndStatusAndDataInstanciaGreaterThanEqual(
+                        id, StatusInstancia.PENDENTE, hoje)) {
+            if (template.ativoEm(pendente.getDataInstancia()))
+                pendente.setHorarioEfetivo(template.getHorario());
+            else
+                instanciaRepository.delete(pendente);
+        }
+        return template;
+    }
+
     public void deletarTemplate(Long id, Cliente cliente) {
         var template = buscarTemplatePorId(id, cliente);
         templateRepository.delete(template);

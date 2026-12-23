@@ -70,8 +70,7 @@ public class LembreteController {
             @RequestBody @Valid DadosAtualizarLembreteTemplate dados,
             HttpServletRequest request) {
         Cliente cliente = getClienteLogado(getUserId(request));
-        var template = lembreteService.buscarTemplatePorId(id, cliente);
-        template.atualizar(dados);
+        var template = lembreteService.atualizarTemplate(id, dados, cliente);
         return ResponseEntity.ok(new DadosDetalhamentoTemplate(template, null));
     }
 
