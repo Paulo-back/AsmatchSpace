@@ -165,21 +165,18 @@ public class ClienteController {
                 .map(GrantedAuthority::getAuthority)
                 .orElse("ROLE_USER");
 
-        Cliente cliente;
-
-        // 3 – ADMIN pode deletar qualquer ID enviado
+        // 3 – ADMIN apenas desativa a conta enviada; a exclusão real dele é /excluir/{id}
         if (role.equals("ROLE_ADMIN")) {
-            cliente = repository.findById(id)
-                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
+            repository.findById(id)
+                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"))
+                    .inativar();
         }
-        // 4 – USER só deleta o próprio cliente
+        // 4 – USER exclui de vez a própria conta. É o "Excluir conta" do app:
+        //     o endereço continua o mesmo para valer também nas versões já instaladas
         else {
-            cliente = repository.findByUsuarioId(idLogado)
-                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado para o usuário logado"));
+            clienteService.excluir(repository.findByUsuarioId(idLogado)
+                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado para o usuário logado")));
         }
-
-        // 5 – Executa o delete lógico
-        cliente.inativar();
 
         return ResponseEntity.noContent().build();
     }
@@ -217,10 +214,7 @@ public class ClienteController {
             return ResponseEntity.status(400).body("Não é possível excluir a própria conta");
         }
 
-        Usuario usuario = cliente.getUsuario();
-
-        repository.delete(cliente);
-        usuarioRepository.delete(usuario);
+        clienteService.excluir(cliente);
 
         return ResponseEntity.noContent().build();
     }

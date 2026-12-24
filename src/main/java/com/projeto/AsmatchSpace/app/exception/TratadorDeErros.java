@@ -132,7 +132,8 @@ public class TratadorDeErros {
         }
 
         String detalhe = String.valueOf(causa.getMessage());
-        String mensagem = detalhe.contains("clientes_email_key") ? "E-mail já cadastrado"
+        String mensagem = detalhe.contains("clientes_email_key") || detalhe.contains("usuarios_login_unico")
+                ? "E-mail já cadastrado"
                 : detalhe.contains("clientes_cpf_key") ? "CPF já cadastrado"
                 : "Este registro já existe";
         return responder(HttpStatus.CONFLICT, "Conflito", mensagem, request);

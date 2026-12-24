@@ -198,11 +198,34 @@ class ErrosEValidacoesTest {
         assertEquals("nova@x.com", ana.getEmail());
     }
 
+    // ── Exclusão de conta ──
+
+    @Test
+    void usuarioExcluiDeVezSomenteAPropriaConta() throws Exception {
+        // O id enviado é ignorado: vale o dono do token
+        pedir(delete("/clientes/inativar/99"), "").andExpect(status().isNoContent());
+        verify(clientes).delete(ana);
+        verify(usuarios).delete(ana.getUsuario());
+        verify(clientes, never()).findById(any());
+    }
+
+    @Test
+    void adminDesativaSemApagar() throws Exception {
+        entrarComo("ROLE_ADMIN");
+        pedir(delete("/clientes/inativar/1"), "").andExpect(status().isNoContent());
+        assertFalse(ana.getAtivo());
+        verify(clientes, never()).delete(any());
+        verify(usuarios, never()).delete(any());
+    }
+
     // ── Banco ──
 
     @Test
     void duplicidadeBarradaPeloBancoResponde409() throws Exception {
         doThrow(violacao("23505", "\"clientes_email_key\"")).when(clientes).save(any());
+        recusa(409, "E-mail já cadastrado", post("/clientes/cadastro"), cadastro("null"));
+
+        doThrow(violacao("23505", "\"usuarios_login_unico\"")).when(clientes).save(any());
         recusa(409, "E-mail já cadastrado", post("/clientes/cadastro"), cadastro("null"));
 
         reset(clientes);

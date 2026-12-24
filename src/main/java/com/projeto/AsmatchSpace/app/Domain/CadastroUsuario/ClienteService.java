@@ -49,6 +49,14 @@ public class ClienteService {
         return cliente;
     }
 
+    /** Exclusão definitiva. O banco apaga junto o diário e os lembretes (ON DELETE CASCADE). */
+    @Transactional
+    public void excluir(Cliente cliente) {
+        Usuario usuario = cliente.getUsuario();
+        repository.delete(cliente);
+        usuarioRepository.delete(usuario);
+    }
+
     /** O e-mail é o login, então vale para clientes e usuários, sem diferenciar maiúsculas. */
     public void conferirEmailLivre(String email) {
         if (repository.existsByEmailIgnoreCase(email) || usuarioRepository.existsByLoginIgnoreCase(email))
