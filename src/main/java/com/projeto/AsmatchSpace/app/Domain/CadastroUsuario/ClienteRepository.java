@@ -19,12 +19,4 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long>{
     boolean existsByCpfIn(Collection<String> cpfs);
 
     boolean existsByEmailIgnoreCase(String email);
-
-    Optional<Cliente> findByEmail(String email);
-
-
-
 }
-
-
-

@@ -79,7 +79,7 @@ public class ClienteController {
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
 
-        if (usuario.getRole() == Role.ROLE_ADMIN) clienteService.desativar(id);
+        if (usuario.getRole() == Role.ROLE_ADMIN) clienteService.desativar(id, usuario.getId());
         else clienteService.excluirPropriaConta(usuario.getId());
 
         return ResponseEntity.noContent().build();
@@ -109,8 +109,10 @@ public class ClienteController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<DadosDetalhamentoAdmin> atualizar(
             @PathVariable Long id,
-            @RequestBody @Valid DadosAtualizarClienteAdmin dados) {
+            @RequestBody @Valid DadosAtualizarClienteAdmin dados,
+            @AuthenticationPrincipal Usuario usuario) {
 
-        return ResponseEntity.ok(new DadosDetalhamentoAdmin(clienteService.atualizarComoAdmin(id, dados)));
+        var cliente = clienteService.atualizarComoAdmin(id, dados, usuario.getId());
+        return ResponseEntity.ok(new DadosDetalhamentoAdmin(cliente));
     }
 }

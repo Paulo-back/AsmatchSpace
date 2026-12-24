@@ -197,12 +197,17 @@ class AcessoTest extends ServidorDeTeste {
             pedir("GET", caminho, ana).espera(401);
     }
 
-    // ---- Comportamento a rever: registrado como é hoje, não como deveria ser ----
+    @Test
+    void enderecoInexistenteSemTokenResponde401() {
+        for (String caminho : List.of("/auth/nao-existe", "/nao-existe", "/auth/"))
+            assertEquals("Não autorizado", pedir("GET", caminho, (String) null, null)
+                    .espera(401).json().path("error").asText());
+    }
 
     @Test
-    void aRever_enderecoDeAuthInexistenteSemTokenResponde200() {
-        assertEquals("UP", pedir("GET", "/auth/nao-existe", (String) null, null)
+    void verificacaoDeSaudeNaoPedeToken() {
+        assertEquals("OK", pedir("GET", "/", (String) null, null).espera(200).texto());
+        assertEquals("UP", pedir("GET", "/actuator/health", (String) null, null)
                 .espera(200).json().path("status").asText());
-        pedir("GET", "/nao-existe", (String) null, null).espera(401);
     }
 }

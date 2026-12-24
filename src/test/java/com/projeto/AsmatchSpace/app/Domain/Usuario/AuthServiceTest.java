@@ -1,7 +1,5 @@
 package com.projeto.AsmatchSpace.app.Domain.Usuario;
 
-import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
-import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
 import com.projeto.AsmatchSpace.app.Security.LimitadorDeTentativas;
 import com.projeto.AsmatchSpace.app.exception.MuitasTentativasException;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,21 +18,18 @@ class AuthServiceTest {
 
     private static final String EMAIL = "a@x.com";
 
-    private final ClienteRepository clientes = mock(ClienteRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final EnviadorDeEmail email = mock(EnviadorDeEmail.class);
     private final AuthService service =
-            new AuthService(clientes, usuarios, encoder, email, new LimitadorDeTentativas());
+            new AuthService(usuarios, encoder, email, new LimitadorDeTentativas());
 
     private final Usuario usuario = new Usuario(EMAIL, "senha-antiga");
 
     @BeforeEach
     void preparar() {
-        Cliente cliente = mock(Cliente.class);
-        when(cliente.getUsuario()).thenReturn(usuario);
-        when(clientes.findByEmail(EMAIL)).thenReturn(Optional.of(cliente));
-        when(usuarios.buscarPorEmailDoClienteComTrava(EMAIL)).thenReturn(Optional.of(usuario));
+        when(usuarios.buscarPorEmail(EMAIL)).thenReturn(Optional.of(usuario));
+        when(usuarios.buscarPorEmailComTrava(EMAIL)).thenReturn(Optional.of(usuario));
         when(encoder.encode("senha-nova")).thenReturn("hash-novo");
         usuario.definirCodigoRecuperacao("123456",
                 LocalDateTime.now(ZoneId.of("America/Sao_Paulo")).plusMinutes(15));

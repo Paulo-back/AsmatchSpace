@@ -4,6 +4,7 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.Limite;
 import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
+import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -28,6 +30,7 @@ public class LembreteService {
 
     public LembreteTemplate cadastrarTemplate(DadosCadastroLembreteTemplate dados, Cliente cliente) {
         var template = new LembreteTemplate(dados, cliente);
+        conferirSeAparece(template);
         return templateRepository.save(template);
     }
 
@@ -42,7 +45,10 @@ public class LembreteService {
     public LembreteTemplate atualizarTemplate(Long id, DadosAtualizarLembreteTemplate dados, Cliente cliente) {
         LocalDate hoje = LocalDate.now(ZONA_BR);
         var template = buscarTemplatePorId(id, cliente);
+        var periodoAnterior = periodo(template);
         template.atualizar(dados, hoje);
+        // Um lembrete antigo que nunca aparece ainda pode ter o título ou o horário editado
+        if (!periodo(template).equals(periodoAnterior)) conferirSeAparece(template);
 
         for (LembreteInstancia pendente : instanciaRepository
                 .findAllByTemplateIdAndStatusAndDataInstanciaGreaterThanEqual(
@@ -53,6 +59,15 @@ public class LembreteService {
                 instanciaRepository.delete(pendente);
         }
         return template;
+    }
+
+    private static List<Object> periodo(LembreteTemplate t) {
+        return Arrays.asList(t.getDataInicio(), t.getDataFim(), t.getTipoRecorrencia(), t.getDiasSemana());
+    }
+
+    private static void conferirSeAparece(LembreteTemplate template) {
+        String motivo = template.motivoParaNuncaAparecer();
+        if (motivo != null) throw new ValidacaoException(motivo);
     }
 
     public void deletarTemplate(Long id, Cliente cliente) {

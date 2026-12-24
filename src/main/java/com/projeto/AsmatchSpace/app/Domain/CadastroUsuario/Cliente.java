@@ -64,8 +64,10 @@ public class Cliente {
         if (dados.telefone() != null)
             this.telefone = dados.telefone();
 
-        if (dados.endereco() != null)
-            this.endereco.atualizarInformacoes(dados.endereco());
+        if (dados.endereco() != null) {
+            if (this.endereco == null) this.endereco = new Endereco(dados.endereco());
+            else this.endereco.atualizarInformacoes(dados.endereco());
+        }
 
         if (dados.sexo() != null)
             this.sexo = dados.sexo();

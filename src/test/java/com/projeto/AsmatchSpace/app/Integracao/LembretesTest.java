@@ -123,12 +123,57 @@ class LembretesTest extends ServidorDeTeste {
         pedir("DELETE", "/lembretes/templates/" + lembrete, ana).espera(404);
     }
 
-    // ---- Comportamento a rever: registrado como é hoje, não como deveria ser ----
+    // ---- Lembretes que nunca apareceriam ----
+
+    private static final String SEM_DIA = "Escolha ao menos um dia da semana.";
+    private static final String FIM_ERRADO = "A data final já passou ou é anterior ao início. Escolha outra.";
+
+    private void recusa(String motivo, String metodo, String caminho, String corpo) {
+        var antes = fotoDoBanco();
+        assertEquals(motivo, pedir(metodo, caminho, ana, corpo).espera(400).mensagem());
+        assertEquals(antes, fotoDoBanco());
+    }
+
+    private String corpo(String extras) {
+        return "{\"titulo\":\"Bombinha\",\"horario\":\"08:00:00\",\"dataInicio\":\"" + hoje() + "\"" + extras + "}";
+    }
 
     @Test
-    void aRever_aceitaLembreteQueNuncaVaiAparecer() {
-        novoLembrete(ana, hoje().minusDays(5), ",\"tipoRecorrencia\":\"SEMANAL\"");
-        novoLembrete(ana, hoje().minusDays(5), DIARIA + ",\"dataFim\":\"" + hoje().minusDays(6) + "\"");
-        assertEquals(List.of(), dias());
+    void recusaCriarOQueNuncaApareceria() {
+        String criar = "/lembretes/templates";
+        recusa(SEM_DIA, "POST", criar, corpo(",\"tipoRecorrencia\":\"SEMANAL\""));
+        recusa(SEM_DIA, "POST", criar, corpo(",\"tipoRecorrencia\":\"SEMANAL\",\"diasSemana\":\"0,8\""));
+        recusa(FIM_ERRADO, "POST", criar, corpo(DIARIA + ",\"dataFim\":\"" + hoje().minusDays(1) + "\""));
+        // Começar e terminar no mesmo dia vale
+        pedir("POST", criar, ana, corpo(DIARIA + ",\"dataFim\":\"" + hoje() + "\"")).espera(200);
+        assertEquals(List.of(hoje().toString()), dias());
+    }
+
+    @Test
+    void recusaEditarParaOQueNuncaApareceria() {
+        String editar = "/lembretes/templates/" + novoLembrete(ana, hoje().minusDays(2), DIARIA);
+        dias();
+        recusa(SEM_DIA, "PUT", editar, "{\"titulo\":\"X\",\"tipoRecorrencia\":\"SEMANAL\"}");
+        recusa(FIM_ERRADO, "PUT", editar, "{\"titulo\":\"X\",\"dataFim\":\"" + hoje().minusDays(3) + "\"}");
+    }
+
+    @Test
+    void mudarARepeticaoDeUmEncerradoPedeNovaDataFinal() {
+        String editar = "/lembretes/templates/" + novoLembrete(ana, hoje().minusDays(9),
+                DIARIA + ",\"dataFim\":\"" + hoje().minusDays(5) + "\"");
+        String semanal = "\"tipoRecorrencia\":\"SEMANAL\",\"diasSemana\":\"1\"";
+        recusa(FIM_ERRADO, "PUT", editar, "{" + semanal + "}");
+        pedir("PUT", editar, ana, "{" + semanal + ",\"removerDataFim\":true}").espera(200);
+    }
+
+    @Test
+    void lembreteAntigoQueNuncaApareceAindaPodeTerOTituloEditado() {
+        Long id = novoLembrete(ana, hoje(), DIARIA);
+        banco.update("UPDATE lembrete_templates SET data_fim = ? WHERE id = ?", hoje().minusDays(1), id);
+        // O app reenvia todos os campos, mesmo os que não mudaram
+        pedir("PUT", "/lembretes/templates/" + id, ana,
+                corpo(DIARIA + ",\"dataFim\":\"" + hoje().minusDays(1) + "\"").replace("Bombinha", "Novo"))
+                .espera(200);
+        assertEquals("Novo", pedir("GET", "/lembretes/templates", ana).json().get(0).path("titulo").asText());
     }
 }

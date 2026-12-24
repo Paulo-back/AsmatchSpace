@@ -34,7 +34,7 @@ class AlterarSenhaTest {
         var usuarios = mock(UsuarioRepository.class);
         when(usuarios.findById(1L)).thenReturn(Optional.of(usuario));
 
-        var controller = new ClienteController(null, new AuthService(null, usuarios, encoder, null, null));
+        var controller = new ClienteController(null, new AuthService(usuarios, encoder, null, null));
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new TratadorDeErros())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }

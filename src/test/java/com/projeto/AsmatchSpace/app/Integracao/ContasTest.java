@@ -302,30 +302,71 @@ class ContasTest extends ServidorDeTeste {
         assertEquals(List.of("ADMIN", "USER"), pagina.path("content").findValuesAsText("role"));
     }
 
-    // ---- Comportamentos a rever: registrados como são hoje, não como deveriam ser ----
-
     @Test
-    void aRever_adminConsegueDesativarAPropriaConta() {
+    void adminNaoSeTrancaParaFora() {
         Conta admin = novoAdmin();
-        pedir("DELETE", "/clientes/inativar/" + admin.clienteId(), admin).espera(204);
-        pedir("GET", "/clientes/me", admin).espera(401);
-        entrar(admin.email(), SENHA).espera(403);
+        Conta outro = novoAdmin();
+        var antes = fotoDoBanco();
+        String propria = "/clientes/atualizar/" + admin.clienteId();
+        String desativar = "Peça a outro administrador para desativar a sua conta.";
+
+        assertEquals(desativar, pedir("DELETE", "/clientes/inativar/" + admin.clienteId(), admin)
+                .espera(400).mensagem());
+        assertEquals(desativar, pedir("PUT", propria, admin, "{\"nome\":\"X\",\"ativo\":false}")
+                .espera(400).mensagem());
+        assertEquals("Peça a outro administrador para mudar o seu acesso.",
+                pedir("PUT", propria, admin, "{\"nome\":\"X\",\"role\":\"USER\"}").espera(400).mensagem());
+        assertEquals(antes, fotoDoBanco());
+
+        // O painel reenvia papel e situação mesmo sem mudar: isso continua valendo
+        pedir("PUT", propria, admin, "{\"nome\":\"Chefe\",\"role\":\"ADMIN\",\"ativo\":true}").espera(200);
+        pedir("DELETE", "/clientes/inativar/" + outro.clienteId(), admin).espera(204);
     }
 
+    // ---- E-mail sem diferenciar maiúsculas ----
+
     @Test
-    void aRever_loginERecuperacaoDiferenciamMaiusculasNoEmail() {
+    void loginERecuperacaoAceitamOEmailEmMaiusculas() {
         Conta ana = novaConta("ana");
-        String outraEscrita = ana.email().replace("ana", "Ana");
-        entrar(outraEscrita, SENHA).espera(401);
-        recuperar("solicitar", "{\"email\":\"" + outraEscrita + "\"}").espera(200);
-        verify(emails, never()).enviarCodigoRecuperacao(any(), any());
+        String digitado = ana.email().toUpperCase();
+        String token = entrar(digitado, SENHA).espera(200).json().path("token").asText();
+        pedir("GET", "/clientes/me", "Bearer " + token, null).espera(200);
+        entrar(" " + digitado + " ", SENHA).espera(200);
+
+        recuperar("solicitar", "{\"email\":\"" + digitado + "\"}").espera(200);
+        var codigo = ArgumentCaptor.forClass(String.class);
+        verify(emails).enviarCodigoRecuperacao(eq(ana.email()), codigo.capture()); // o cadastrado
+        recuperar("redefinir", "{\"email\":\"%s\",\"codigo\":\"%s\",\"novaSenha\":\"%s\"}"
+                .formatted(digitado, codigo.getValue(), NOVA_SENHA)).espera(200);
+        entrar(ana.email(), NOVA_SENHA).espera(200);
     }
 
     @Test
-    void aRever_quemSeCadastrouSemEnderecoNaoConsegueInformarUm() {
+    void quemSeCadastrouComMaiusculasEntraComMinusculas() {
+        String email = novoEmail("Ana.Maria");
+        pedir("POST", "/clientes/cadastro", (String) null, cadastro("Ana", email, "")).espera(201);
+        entrar(email.toLowerCase(), SENHA).espera(200);
+    }
+
+    @Test
+    void codigoNuncaVaiParaOEmailDigitadoComLetraParecida() {
+        Conta kate = novaConta("kate");
+        // Sinal de Kelvin: em minúscula vira a letra k comum
+        String parecido = kate.email().replace("kate", "\u212Aate");
+        recuperar("solicitar", "{\"email\":\"" + parecido + "\"}").espera(200);
+        verify(emails, never()).enviarCodigoRecuperacao(eq(parecido), any());
+    }
+
+    // ---- Endereço ----
+
+    @Test
+    void quemSeCadastrouSemEnderecoPodeInformarUm() {
         Conta ana = novaConta("ana");
         pedir("PUT", "/clientes/atualizar", ana, """
                 {"endereco":{"logradouro":"Rua A","bairro":"Centro","cep":"01001000","cidade":"São Paulo","uf":"SP"}}
-                """).espera(500);
+                """).espera(200);
+        var endereco = pedir("GET", "/clientes/me", ana).espera(200).json().path("endereco");
+        assertEquals("Rua A", endereco.path("logradouro").asText());
+        assertEquals("São Paulo", endereco.path("cidade").asText());
     }
 }

@@ -60,6 +60,7 @@ class ErrosEValidacoesTest {
     void preparar() {
         ReflectionTestUtils.setField(ana, "id", 1L);
         ReflectionTestUtils.setField(ana, "usuario", new Usuario("ana@x.com", "hash"));
+        ana.getUsuario().setId(1L);
         ana.atualizarEmail("ana@x.com");
 
         when(clientes.findByUsuarioId(1L)).thenReturn(Optional.of(ana));
@@ -91,7 +92,7 @@ class ErrosEValidacoesTest {
 
     private static void entrarComo(String papel) {
         var logado = new Usuario("ana@x.com", "hash");
-        logado.setId(1L);
+        logado.setId(papel.equals("ROLE_ADMIN") ? 9L : 1L); // o admin é outra pessoa
         logado.setRole(Role.valueOf(papel));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(logado, null, logado.getAuthorities()));

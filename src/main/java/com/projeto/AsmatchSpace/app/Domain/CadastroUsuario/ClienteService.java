@@ -61,8 +61,9 @@ public class ClienteService {
 
     /** Usa as mesmas regras do próprio usuário. Se algum dado for recusado, nada é gravado. */
     @Transactional
-    public Cliente atualizarComoAdmin(Long id, DadosAtualizarClienteAdmin dados) {
+    public Cliente atualizarComoAdmin(Long id, DadosAtualizarClienteAdmin dados, Long usuarioIdDoAdmin) {
         var cliente = buscarPorId(id);
+        boolean propriaConta = cliente.getUsuario().getId().equals(usuarioIdDoAdmin);
 
         atualizar(cliente, new DadosAtualizarCliente(
                 dados.nome(),
@@ -80,20 +81,31 @@ public class ClienteService {
         if (dados.email() != null && !dados.email().isBlank())
             atualizarEmail(cliente, dados.email());
 
-        if (dados.role() != null && !dados.role().isBlank())
-            cliente.getUsuario().setRole(converterPapel(dados.role()));
+        if (dados.role() != null && !dados.role().isBlank()) {
+            Role papel = converterPapel(dados.role());
+            if (propriaConta && papel != Role.ROLE_ADMIN)
+                throw new ValidacaoException("Peça a outro administrador para mudar o seu acesso.");
+            cliente.getUsuario().setRole(papel);
+        }
 
         if (dados.ativo() != null) {
             if (dados.ativo()) cliente.reativar();
-            else cliente.inativar();
+            else desativar(cliente, usuarioIdDoAdmin);
         }
         return cliente;
     }
 
     /** Só bloqueia o acesso; os dados continuam no banco. */
     @Transactional
-    public void desativar(Long id) {
-        buscarPorId(id).inativar();
+    public void desativar(Long id, Long usuarioIdDoAdmin) {
+        desativar(buscarPorId(id), usuarioIdDoAdmin);
+    }
+
+    private static void desativar(Cliente cliente, Long usuarioIdDoAdmin) {
+        // O admin ficaria sem acesso e não teria como reativar a conta
+        if (cliente.getUsuario().getId().equals(usuarioIdDoAdmin))
+            throw new ValidacaoException("Peça a outro administrador para desativar a sua conta.");
+        cliente.inativar();
     }
 
     @Transactional

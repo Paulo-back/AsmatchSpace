@@ -68,6 +68,16 @@ public class LembreteTemplate {
         if (mudouRepeticao && dataInicio.isBefore(hoje)) this.dataInicio = hoje;
     }
 
+    /** O motivo de o lembrete não aparecer em dia nenhum, ou null se ele aparece. */
+    public String motivoParaNuncaAparecer() {
+        if (tipoRecorrencia == TipoRecorrencia.SEMANAL
+                && (diasSemana == null || !diasSemana.matches(".*[1-7].*")))
+            return "Escolha ao menos um dia da semana.";
+        if (dataFim != null && dataFim.isBefore(dataInicio))
+            return "A data final já passou ou é anterior ao início. Escolha outra.";
+        return null;
+    }
+
     public boolean ativoEm(LocalDate data) {
         if (data.isBefore(dataInicio)) return false;
         if (dataFim != null && data.isAfter(dataFim)) return false;
