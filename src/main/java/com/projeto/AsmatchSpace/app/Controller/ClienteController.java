@@ -5,7 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.Usuario.AuthService;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Role;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -18,14 +18,12 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 @RestController
 @RequestMapping("clientes")
-//@SecurityRequirement(name = "bearer-key")
+@RequiredArgsConstructor
 public class ClienteController {
 
-    @Autowired
-    private ClienteService clienteService;
+    private final ClienteService clienteService;
 
-    @Autowired
-    private AuthService authService;
+    private final AuthService authService;
 
     @PostMapping("/cadastro")
     public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroCliente dados,

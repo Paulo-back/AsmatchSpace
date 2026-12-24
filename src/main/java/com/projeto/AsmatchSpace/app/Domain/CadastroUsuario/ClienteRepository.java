@@ -8,16 +8,6 @@ import java.util.Optional;
 
 public interface ClienteRepository extends JpaRepository<Cliente, Long>{
 
-
-
-    @Query("""
-            SELECT c.ativo
-            FROM Cliente c
-            WHERE
-            c.id = :id
-            """)
-    Boolean findAtivoByid(Long id);
-
     @Query("""
         SELECT c
         FROM Cliente c

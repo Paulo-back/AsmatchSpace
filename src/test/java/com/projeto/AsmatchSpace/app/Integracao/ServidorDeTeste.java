@@ -2,7 +2,7 @@ package com.projeto.AsmatchSpace.app.Integracao;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.projeto.AsmatchSpace.app.Security.EmailService;
+import com.projeto.AsmatchSpace.app.Domain.Usuario.EnviadorDeEmail;
 import com.zaxxer.hikari.HikariDataSource;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,7 +55,7 @@ public abstract class ServidorDeTeste {
     @Autowired
     protected JdbcTemplate banco;
     @MockitoBean
-    protected EmailService emails;
+    protected EnviadorDeEmail emails;
 
     @TestConfiguration(proxyBeanMethods = false)
     static class BancoTemporario {

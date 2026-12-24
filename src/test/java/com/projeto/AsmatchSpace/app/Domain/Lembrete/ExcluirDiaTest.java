@@ -23,7 +23,9 @@ class ExcluirDiaTest {
 
     private final Cliente dona = cliente(1L);
     private final List<LembreteInstancia> linhas = new ArrayList<>();
-    private final LembreteService service = new LembreteService();
+    private final LembreteTemplateRepository templates = mock(LembreteTemplateRepository.class);
+    private final LembreteInstanciaRepository instancias = mock(LembreteInstanciaRepository.class);
+    private final LembreteService service = new LembreteService(templates, instancias);
 
     /** Repositório em memória: guarda o que foi salvo e devolve tudo, inclusive os excluídos. */
     @BeforeEach
@@ -32,10 +34,8 @@ class ExcluirDiaTest {
         var template = new LembreteTemplate(new DadosCadastroLembreteTemplate(
                 "Bombinha", LocalTime.of(8, 0), HOJE.minusDays(2), null, TipoRecorrencia.DIARIA, null), dona);
         template.setId(7L);
-        var templates = mock(LembreteTemplateRepository.class);
         when(templates.findAllByClienteId(1L)).thenReturn(List.of(template));
 
-        var instancias = mock(LembreteInstanciaRepository.class);
         when(instancias.saveAll(any())).thenAnswer(i -> {
             for (LembreteInstancia nova : (List<LembreteInstancia>) i.getArgument(0)) guardar(nova);
             return i.getArgument(0);
@@ -51,9 +51,6 @@ class ExcluirDiaTest {
         when(instancias.findAllByTemplateClienteIdAndDataInstancia(any(), any()))
                 .thenAnswer(i -> linhas.stream().filter(l -> l.getDataInstancia().equals(i.getArgument(1))).toList());
         when(instancias.findByTemplateIdAndDataInstancia(any(), any())).thenAnswer(i -> doDia(i.getArgument(1)));
-
-        ReflectionTestUtils.setField(service, "templateRepository", templates);
-        ReflectionTestUtils.setField(service, "instanciaRepository", instancias);
     }
 
     private LembreteInstancia guardar(LembreteInstancia linha) {

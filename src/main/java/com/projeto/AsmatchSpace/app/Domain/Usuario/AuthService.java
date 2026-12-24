@@ -3,7 +3,6 @@ package com.projeto.AsmatchSpace.app.Domain.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.DadosAlterarSenha;
-import com.projeto.AsmatchSpace.app.Security.EmailService;
 import com.projeto.AsmatchSpace.app.Security.LimitadorDeTentativas;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
@@ -26,14 +25,14 @@ public class AuthService {
     private final ClienteRepository clienteRepository;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
+    private final EnviadorDeEmail emailService;
     private final LimitadorDeTentativas limitador;
     private final SecureRandom random = new SecureRandom();
 
     public AuthService(ClienteRepository clienteRepository,
                        UsuarioRepository usuarioRepository,
                        PasswordEncoder passwordEncoder,
-                       EmailService emailService,
+                       EnviadorDeEmail emailService,
                        LimitadorDeTentativas limitador) {
         this.clienteRepository = clienteRepository;
         this.usuarioRepository = usuarioRepository;

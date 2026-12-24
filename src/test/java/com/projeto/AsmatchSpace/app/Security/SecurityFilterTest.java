@@ -11,7 +11,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -23,13 +22,11 @@ class SecurityFilterTest {
 
     private final TokenService tokens = mock(TokenService.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
-    private final SecurityFilter filtro = new SecurityFilter();
+    private final SecurityFilter filtro = new SecurityFilter(tokens, usuarios);
     private final Cliente cliente = mock(Cliente.class);
     private final Usuario usuario = new Usuario("a@x.com", "hash");
 
     SecurityFilterTest() {
-        ReflectionTestUtils.setField(filtro, "tokenService", tokens);
-        ReflectionTestUtils.setField(filtro, "repository", usuarios);
         usuario.setId(1L);
         usuario.setCliente(cliente);
         when(tokens.getUserId("jwt")).thenReturn(1L);

@@ -49,8 +49,7 @@ class DiarioSintomaTest {
     @Test
     void reenvioDoMesmoRegistroNaoDuplica() {
         var repository = mock(DiarioSintomaRepository.class);
-        var service = new DiarioSintomaService();
-        ReflectionTestUtils.setField(service, "repository", repository);
+        var service = new DiarioSintomaService(repository);
         ReflectionTestUtils.setField(cliente, "id", 1L);
         var dados = new DadosCadastroDiario(DIA, HORA, "Falta de ar", "Leve", "Ao subir escada");
         var salvo = novo();

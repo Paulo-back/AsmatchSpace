@@ -9,7 +9,7 @@ import com.projeto.AsmatchSpace.app.exception.ConflitoException;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.transaction.Transactional;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,18 +21,16 @@ import java.util.List;
 import java.util.Objects;
 
 @Service
+@RequiredArgsConstructor
 public class ClienteService {
 
     private static final ZoneId ZONA_SP = ZoneId.of("America/Sao_Paulo");
     private static final int IDADE_MAXIMA = 120;
     private static final String FORMATO_EMAIL = "[^@\\s]+@[^@\\s]+";
 
-    @Autowired
-    private ClienteRepository repository;
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final ClienteRepository repository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public Cliente buscarPorUsuario(Long usuarioId) {
         return repository.findByUsuarioId(usuarioId)

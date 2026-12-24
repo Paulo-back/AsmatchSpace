@@ -3,8 +3,6 @@ package com.projeto.AsmatchSpace.app.Domain.Usuario;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

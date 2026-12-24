@@ -5,11 +5,8 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteService;
 import com.projeto.AsmatchSpace.app.Domain.Diario.DiarioSintoma;
 import com.projeto.AsmatchSpace.app.Domain.Diario.DiarioSintomaService;
 import com.projeto.AsmatchSpace.app.Domain.Diario.PDF.DiarioSintomaPdfBuilder;
-import com.projeto.AsmatchSpace.app.Domain.Diario.PDF.RelatorioPdfService;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,16 +20,11 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/relatorios")
+@RequiredArgsConstructor
 public class RelatorioController {
 
-    @Autowired
-    private RelatorioPdfService pdfService;
-    @Autowired
-    private DiarioSintomaService diarioService;
-    @Autowired
-    private ClienteService clienteService;
-
-    private static final Logger log = LoggerFactory.getLogger(LembreteController.class);
+    private final DiarioSintomaService diarioService;
+    private final ClienteService clienteService;
 
 
     @GetMapping("/diario/{meses}")

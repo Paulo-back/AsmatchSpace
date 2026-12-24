@@ -6,7 +6,6 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteService;
 import com.projeto.AsmatchSpace.app.Domain.CpfValidator;
 import com.projeto.AsmatchSpace.app.Domain.Diario.DiarioSintomaRepository;
 import com.projeto.AsmatchSpace.app.Domain.Diario.DiarioSintomaService;
-import com.projeto.AsmatchSpace.app.Domain.Diario.PDF.RelatorioPdfService;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.LembreteInstanciaRepository;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.LembreteService;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.LembreteTemplateRepository;
@@ -71,20 +70,15 @@ class ErrosEValidacoesTest {
         });
         when(diarios.findAllByClienteIdOrderByDataDescHorarioDescIdDesc(any(), any())).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        var clienteService = com(new ClienteService(), "repository", clientes, "usuarioRepository", usuarios,
-                "passwordEncoder", new BCryptPasswordEncoder(4));
-        var diarioService = com(new DiarioSintomaService(), "repository", diarios);
-        var lembreteService = com(new LembreteService(),
-                "templateRepository", templates, "instanciaRepository", instancias);
+        var clienteService = new ClienteService(clientes, usuarios, new BCryptPasswordEncoder(4));
+        var diarioService = new DiarioSintomaService(diarios);
+        var lembreteService = new LembreteService(templates, instancias);
 
         mvc = MockMvcBuilders.standaloneSetup(
-                com(new ClienteController(), "clienteService", clienteService),
-                com(new DiarioSintomaController(), "clienteService", clienteService,
-                        "diarioService", diarioService),
-                com(new LembreteController(), "lembreteService", lembreteService,
-                        "clienteService", clienteService),
-                com(new RelatorioController(), "pdfService", mock(RelatorioPdfService.class),
-                        "diarioService", diarioService, "clienteService", clienteService)
+                new ClienteController(clienteService, null),
+                new DiarioSintomaController(clienteService, diarioService),
+                new LembreteController(lembreteService, clienteService),
+                new RelatorioController(diarioService, clienteService)
         ).setControllerAdvice(new TratadorDeErros())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         entrarComo("ROLE_USER");
@@ -93,12 +87,6 @@ class ErrosEValidacoesTest {
     @AfterEach
     void sair() {
         SecurityContextHolder.clearContext();
-    }
-
-    private static <T> T com(T alvo, Object... campos) {
-        for (int i = 0; i < campos.length; i += 2)
-            ReflectionTestUtils.setField(alvo, (String) campos[i], campos[i + 1]);
-        return alvo;
     }
 
     private static void entrarComo(String papel) {
@@ -299,7 +287,7 @@ class ErrosEValidacoesTest {
 
     @Test
     void mensagemDeErroNaoLevaOToken() {
-        var servico = com(new TokenService(), "secret", "segredo");
+        var servico = new TokenService("segredo");
         var erro = assertThrows(RuntimeException.class, () -> servico.getUserId("abc.def.ghi"));
         assertFalse(erro.getMessage().contains("abc"));
         assertThrows(RuntimeException.class, () -> servico.getSubject("abc.def.ghi"));

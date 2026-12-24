@@ -128,9 +128,7 @@ class EditarLembreteTest {
     private static LembreteService service(LembreteInstanciaRepository instancias, LembreteTemplate t) {
         var templates = mock(LembreteTemplateRepository.class);
         when(templates.findById(7L)).thenReturn(Optional.of(t));
-        var service = new LembreteService();
-        ReflectionTestUtils.setField(service, "templateRepository", templates);
-        ReflectionTestUtils.setField(service, "instanciaRepository", instancias);
+        var service = new LembreteService(templates, instancias);
         return service;
     }
 }

@@ -2,7 +2,6 @@ package com.projeto.AsmatchSpace.app.Domain.Usuario;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
-import com.projeto.AsmatchSpace.app.Security.EmailService;
 import com.projeto.AsmatchSpace.app.Security.LimitadorDeTentativas;
 import com.projeto.AsmatchSpace.app.exception.MuitasTentativasException;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +23,7 @@ class AuthServiceTest {
     private final ClienteRepository clientes = mock(ClienteRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final EmailService email = mock(EmailService.class);
+    private final EnviadorDeEmail email = mock(EnviadorDeEmail.class);
     private final AuthService service =
             new AuthService(clientes, usuarios, encoder, email, new LimitadorDeTentativas());
 

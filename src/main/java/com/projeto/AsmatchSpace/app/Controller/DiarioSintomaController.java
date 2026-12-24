@@ -6,7 +6,7 @@ import com.projeto.AsmatchSpace.app.Domain.Diario.*;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Limite;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,15 +16,14 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/diario")
+@RequiredArgsConstructor
 public class DiarioSintomaController {
 
     private static final int TAMANHO_MAXIMO_DA_PAGINA = 100;
 
-    @Autowired
-    private ClienteService clienteService;
+    private final ClienteService clienteService;
 
-    @Autowired
-    private DiarioSintomaService diarioService;
+    private final DiarioSintomaService diarioService;
 
     // ---- CADASTRAR ---- //
     @PostMapping("/cadastro")

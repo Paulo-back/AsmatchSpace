@@ -12,7 +12,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -35,9 +34,7 @@ class AlterarSenhaTest {
         var usuarios = mock(UsuarioRepository.class);
         when(usuarios.findById(1L)).thenReturn(Optional.of(usuario));
 
-        var controller = new ClienteController();
-        ReflectionTestUtils.setField(controller, "authService",
-                new AuthService(null, usuarios, encoder, null, null));
+        var controller = new ClienteController(null, new AuthService(null, usuarios, encoder, null, null));
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new TratadorDeErros())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }

@@ -5,7 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.Limite;
 import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import jakarta.transaction.Transactional;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -15,13 +15,14 @@ import java.util.List;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class LembreteService {
 
     private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
     private static final int DIAS_PASSADOS_MAXIMO = 365;
 
-    @Autowired private LembreteTemplateRepository templateRepository;
-    @Autowired private LembreteInstanciaRepository instanciaRepository;
+    private final LembreteTemplateRepository templateRepository;
+    private final LembreteInstanciaRepository instanciaRepository;
 
     // --- Templates ---
 

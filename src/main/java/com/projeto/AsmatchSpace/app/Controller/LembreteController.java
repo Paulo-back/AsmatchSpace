@@ -5,7 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.*;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -14,10 +14,11 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/lembretes")
+@RequiredArgsConstructor
 public class LembreteController {
 
-    @Autowired private LembreteService lembreteService;
-    @Autowired private ClienteService clienteService;
+    private final LembreteService lembreteService;
+    private final ClienteService clienteService;
 
     // ---- Templates ----
 

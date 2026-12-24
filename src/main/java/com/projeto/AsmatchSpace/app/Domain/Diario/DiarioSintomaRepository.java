@@ -14,8 +14,6 @@ import java.util.Optional;
 @Repository
 public interface DiarioSintomaRepository extends JpaRepository<DiarioSintoma, Long> {
 
-    List<DiarioSintoma> findAllByClienteId(Long clienteId);
-
     // Método paginado — substitui o findAllByClienteId no listar
     // Hora e id desempatam: sem eles, registros do mesmo dia podem repetir ou sumir entre páginas
     Page<DiarioSintoma> findAllByClienteIdOrderByDataDescHorarioDescIdDesc(Long clienteId, Pageable pageable);

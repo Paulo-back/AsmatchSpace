@@ -5,7 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.Limite;
 import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import jakarta.transaction.Transactional;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -16,13 +16,13 @@ import java.util.List;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class DiarioSintomaService {
 
     private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
     private static final int MESES_MAXIMO = 12;
 
-    @Autowired
-    private DiarioSintomaRepository repository;
+    private final DiarioSintomaRepository repository;
 
 
 
