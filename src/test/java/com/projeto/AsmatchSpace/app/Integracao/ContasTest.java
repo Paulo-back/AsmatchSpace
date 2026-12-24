@@ -163,6 +163,21 @@ class ContasTest extends ServidorDeTeste {
     }
 
     @Test
+    void codigoDeixaDeValerNoQuintoErro() {
+        Conta ana = novaConta("ana");
+        recuperar("solicitar", "{\"email\":\"" + ana.email() + "\"}").espera(200);
+        var codigo = ArgumentCaptor.forClass(String.class);
+        verify(emails).enviarCodigoRecuperacao(any(), codigo.capture());
+        String errado = codigo.getValue().equals("000000") ? "000001" : "000000";
+        String pedido = "{\"email\":\"%s\",\"codigo\":\"%s\",\"novaSenha\":\"%s\"}";
+
+        for (int i = 0; i < 5; i++)
+            recuperar("redefinir", pedido.formatted(ana.email(), errado, NOVA_SENHA)).espera(401);
+        recuperar("redefinir", pedido.formatted(ana.email(), codigo.getValue(), NOVA_SENHA)).espera(401);
+        entrar(ana.email(), SENHA).espera(200);
+    }
+
+    @Test
     void codigoVencidoNaoVale() {
         Conta ana = novaConta("ana");
         recuperar("solicitar", "{\"email\":\"" + ana.email() + "\"}").espera(200);
@@ -232,7 +247,7 @@ class ContasTest extends ServidorDeTeste {
         assertEquals(0, contar("diario_sintomas"));
 
         assertEquals("Não é possível excluir a própria conta",
-                pedir("DELETE", "/clientes/excluir/" + admin.clienteId(), admin).espera(400).texto());
+                pedir("DELETE", "/clientes/excluir/" + admin.clienteId(), admin).espera(400).mensagem());
         pedir("DELETE", "/clientes/excluir/999", admin).espera(404);
         pedir("DELETE", "/clientes/inativar/999", admin).espera(404);
         assertEquals(1, contar("usuarios"));

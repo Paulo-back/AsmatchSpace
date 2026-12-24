@@ -2,11 +2,11 @@ package com.projeto.AsmatchSpace.app.Domain.Lembrete;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.Limite;
+import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
+import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@Transactional
 public class LembreteService {
 
     private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
@@ -117,8 +118,7 @@ public class LembreteService {
 
     private void verificarDono(Long donoId, Long clienteId) {
         if (!donoId.equals(clienteId))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Você não tem permissão para acessar este recurso.");
+            throw new AcessoNegadoException("Você não tem permissão para acessar este recurso.");
     }
 
     public List<DadosInstanciaDoDia> gerarEListarInstanciasPorPeriodo(

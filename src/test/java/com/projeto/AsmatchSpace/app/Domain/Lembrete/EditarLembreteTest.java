@@ -3,7 +3,7 @@ package com.projeto.AsmatchSpace.app.Domain.Lembrete;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
+import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -120,7 +120,7 @@ class EditarLembreteTest {
     void naoEditaLembreteDeOutraPessoa() {
         var t = lembrete(DIARIA, null, null);
         var service = service(mock(LembreteInstanciaRepository.class), t);
-        assertThrows(ResponseStatusException.class, () ->
+        assertThrows(AcessoNegadoException.class, () ->
                 service.atualizarTemplate(7L, edicao(NOVE, null, DIARIA, null, null), cliente(2L)));
         assertEquals(OITO, t.getHorario());
     }

@@ -112,6 +112,14 @@ public class TratadorDeErros {
         return responder(HttpStatus.NOT_FOUND, "Não encontrado", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(AcessoNegadoException.class)
+    public ResponseEntity<ErrosPadroes> tratarAcessoNegado(
+            AcessoNegadoException ex,
+            HttpServletRequest request) {
+
+        return responder(HttpStatus.FORBIDDEN, "Acesso negado", ex.getMessage(), request);
+    }
+
     @ExceptionHandler(ConflitoException.class)
     public ResponseEntity<ErrosPadroes> tratarConflito(
             ConflitoException ex,

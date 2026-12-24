@@ -166,6 +166,17 @@ class AcessoTest extends ServidorDeTeste {
     }
 
     @Test
+    void recusaDeRegistroAlheioExplicaOMotivo() {
+        Conta bia = novaConta("bia");
+        assertEquals("Você não pode atualizar registros de outro usuário.",
+                pedir("PUT", "/diario/atualizar/" + diario, bia, DIARIO).espera(403).mensagem());
+        assertEquals("Você não pode excluir registros de outro usuário.",
+                pedir("DELETE", "/diario/delete/" + diario, bia).espera(403).mensagem());
+        assertEquals("Você não tem permissão para acessar este recurso.",
+                pedir("DELETE", "/lembretes/templates/" + lembrete, bia).espera(403).mensagem());
+    }
+
+    @Test
     void aPalavraBearerValeEmMaiusculasOuMinusculas() {
         for (String caminho : List.of("/clientes/me", "/clientes/me/id", "/diario/listar",
                 "/lembretes/templates", "/relatorios/diario/1"))

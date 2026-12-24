@@ -5,8 +5,6 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteService;
 import com.projeto.AsmatchSpace.app.Domain.Diario.*;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Limite;
-import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
-import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -23,8 +21,6 @@ public class DiarioSintomaController {
     private static final int TAMANHO_MAXIMO_DA_PAGINA = 100;
 
     @Autowired
-    private DiarioSintomaRepository repository;
-    @Autowired
     private ClienteService clienteService;
 
     @Autowired
@@ -32,7 +28,6 @@ public class DiarioSintomaController {
 
     // ---- CADASTRAR ---- //
     @PostMapping("/cadastro")
-    @Transactional
     public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroDiario dados, @AuthenticationPrincipal Usuario usuario) {
         Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 
@@ -59,7 +54,6 @@ public class DiarioSintomaController {
 
     // ---- ATUALIZAR ---- //
     @PutMapping("/atualizar/{id}")  // ou @PutMapping("/atualizar/{id}") se quiser manter o nome
-    @Transactional
     public ResponseEntity<?> atualizar(
             @PathVariable Long id,
             @RequestBody @Valid DadosAtualizarDiario dados,
@@ -67,24 +61,12 @@ public class DiarioSintomaController {
 
         Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 
-        var diario = repository.findById(id)
-                .orElseThrow(() -> new NaoEncontradoException("Diário não encontrado"));
-
-        // Impede atualizar registro de outro cliente
-        if (!diario.getCliente().getId().equals(cliente.getId())) {
-            return ResponseEntity.status(403)
-                    .body("Você não pode atualizar registros de outro usuário.");
-        }
-
-
-        diario.atualizarInformacoes(dados);
-
+        var diario = diarioService.atualizar(id, dados, cliente);
         return ResponseEntity.ok(new DadosDetalhamentoDiario(diario));
     }
 
     // ---- DELETAR ---- //
     @DeleteMapping("/delete/{id}")
-    @Transactional
     public ResponseEntity deletar(@PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
         Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 

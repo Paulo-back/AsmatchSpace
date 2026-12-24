@@ -2,19 +2,20 @@ package com.projeto.AsmatchSpace.app.Domain.Diario;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.Limite;
+import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
+import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
 @Service
+@Transactional
 public class DiarioSintomaService {
 
     private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
@@ -33,16 +34,24 @@ public class DiarioSintomaService {
                 .orElseGet(() -> repository.save(new DiarioSintoma(dados, cliente)));
     }
 
+    public DiarioSintoma atualizar(Long id, DadosAtualizarDiario dados, Cliente cliente) {
+        var diario = buscarDoDono(id, cliente, "Você não pode atualizar registros de outro usuário.");
+        diario.atualizarInformacoes(dados);
+        return diario;
+    }
+
     public void deletar(Long id, Cliente cliente) {
+        repository.delete(buscarDoDono(id, cliente, "Você não pode excluir registros de outro usuário."));
+    }
+
+    private DiarioSintoma buscarDoDono(Long id, Cliente cliente, String recusa) {
         var diario = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Diário não encontrado"));
 
         if (!diario.getCliente().getId().equals(cliente.getId()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode excluir registros de outro usuário.");
-
-        repository.delete(diario);
+            throw new AcessoNegadoException(recusa);
+        return diario;
     }
-
 
     public Page<DadosListagemDiario> listar(Long clienteId, Pageable pageable) {
         return repository.findAllByClienteIdOrderByDataDescHorarioDescIdDesc(clienteId, pageable)

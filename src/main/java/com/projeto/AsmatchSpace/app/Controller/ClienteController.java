@@ -1,12 +1,9 @@
 package com.projeto.AsmatchSpace.app.Controller;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.*;
+import com.projeto.AsmatchSpace.app.Domain.Usuario.AuthService;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Role;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
-import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
-import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
-import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
-import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -15,7 +12,6 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -26,30 +22,16 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class ClienteController {
 
     @Autowired
-    ClienteRepository repository;
-
-    @Autowired
-    UsuarioRepository usuarioRepository;
-
-    @Autowired
     private ClienteService clienteService;
 
-
     @Autowired
-    private BCryptPasswordEncoder passwordEncoder;
+    private AuthService authService;
 
     @PostMapping("/cadastro")
-    @Transactional
     public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroCliente dados,
                                     UriComponentsBuilder uriBuilder) {
 
-        clienteService.conferirEmailLivre(dados.email());
-
-        var senhaCriptografada = passwordEncoder.encode(dados.senha());
-        var usuario = new Usuario(dados.email(), senhaCriptografada);
-        usuarioRepository.save(usuario);
-
-        var cliente = clienteService.cadastrar(dados, usuario);
+        var cliente = clienteService.cadastrar(dados);
 
         var uri = uriBuilder.path("/cadastro/{id}")
                 .buildAndExpand(cliente.getId())
@@ -71,157 +53,66 @@ public class ClienteController {
     }
 
 
-
-//PADRAO
     @PutMapping("/atualizar")
-    @Transactional
     public ResponseEntity<DadosDetalhamentoCliente> atualizarProprioPerfil(
             @RequestBody @Valid DadosAtualizarCliente dados,
             @AuthenticationPrincipal Usuario usuario) {
 
-        Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
-
-        clienteService.atualizar(cliente, dados);
-
+        var cliente = clienteService.atualizarPerfil(usuario.getId(), dados);
         return ResponseEntity.ok(new DadosDetalhamentoCliente(cliente));
     }
 
     @PutMapping("/senha")
-    @Transactional
     public ResponseEntity alterarSenha(
             @RequestBody @Valid DadosAlterarSenha dados,
-            @AuthenticationPrincipal Usuario logado) {
+            @AuthenticationPrincipal Usuario usuario) {
 
-        // O usuário logado foi lido fora desta transação: alterar aquele objeto não gravaria nada
-        Usuario usuario = usuarioRepository.findById(logado.getId())
-                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
-
-        // Valida senha atual
-        if (!passwordEncoder.matches(dados.senhaAtual(), usuario.getSenha())) {
-            throw new ValidacaoException("Senha atual incorreta");
-        }
-        if (!dados.novaSenha().equals(dados.confirmarSenha())) {
-            throw new ValidacaoException("As senhas não coincidem");
-        }
-
-        usuario.setSenha(passwordEncoder.encode(dados.novaSenha()));
-        usuario.registrarTrocaDeSenha();
+        authService.alterarSenha(usuario.getId(), dados);
         return ResponseEntity.noContent().build();
     }
 
-
-
-
+    /**
+     * ADMIN apenas desativa a conta enviada; a exclusão real dele é /excluir/{id}.
+     * USER exclui de vez a própria conta, seja qual for o id. É o "Excluir conta" do app:
+     * o endereço continua o mesmo para valer também nas versões já instaladas.
+     */
     @DeleteMapping("/inativar/{id}")
-    @Transactional
     public ResponseEntity inativar(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
 
-        // ADMIN apenas desativa a conta enviada; a exclusão real dele é /excluir/{id}
-        if (usuario.getRole() == Role.ROLE_ADMIN) {
-            repository.findById(id)
-                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"))
-                    .inativar();
-        }
-        // USER exclui de vez a própria conta. É o "Excluir conta" do app:
-        // o endereço continua o mesmo para valer também nas versões já instaladas
-        else {
-            clienteService.excluir(clienteService.buscarPorUsuario(usuario.getId()));
-        }
+        if (usuario.getRole() == Role.ROLE_ADMIN) clienteService.desativar(id);
+        else clienteService.excluirPropriaConta(usuario.getId());
 
         return ResponseEntity.noContent().build();
     }
 
+    // ---- Somente ADMIN ----
+
     @DeleteMapping("/excluir/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Transactional
     public ResponseEntity excluir(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
 
-        Cliente cliente = repository.findById(id)
-                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
-
-        // Impede o admin de excluir a própria conta por engano
-        if (cliente.getUsuario().getId().equals(usuario.getId())) {
-            return ResponseEntity.status(400).body("Não é possível excluir a própria conta");
-        }
-
-        clienteService.excluir(cliente);
-
+        clienteService.excluirComoAdmin(id, usuario.getId());
         return ResponseEntity.noContent().build();
     }
-
-
 
     @GetMapping("/listagem")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Page<DadosDetalhamentoAdmin>> listar(
             @PageableDefault(size = 10, sort = {"nome"}) Pageable paginacao) {
 
-        return ResponseEntity.ok(repository.findAll(paginacao).map(DadosDetalhamentoAdmin::new));
+        return ResponseEntity.ok(clienteService.listar(paginacao).map(DadosDetalhamentoAdmin::new));
     }
-
-    // 2 ── ATUALIZAÇÃO ADMIN
 
     @PutMapping("/atualizar/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Transactional
     public ResponseEntity<DadosDetalhamentoAdmin> atualizar(
             @PathVariable Long id,
             @RequestBody @Valid DadosAtualizarClienteAdmin dados) {
 
-        Cliente cliente = repository.findById(id)
-                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
-
-        // 1 ── Atualiza os campos com as mesmas regras do próprio usuário
-        clienteService.atualizar(cliente, new DadosAtualizarCliente(
-                dados.nome(),
-                dados.medicamentos(),
-                dados.telefone(),
-                dados.sexo(),
-                dados.dataNascimento(),
-                dados.problema_respiratorio(),
-                dados.cpf(),
-                dados.alergias(),
-                dados.contatoEmergencia(),
-                dados.endereco()
-        ));
-
-        // 2 ── Atualiza login (email) no Usuario vinculado
-        if (dados.email() != null && !dados.email().isBlank()) {
-            clienteService.atualizarEmail(cliente, dados.email());
-        }
-
-        // 3 ── Atualiza role no Usuario — converte String → enum Role
-        if (dados.role() != null && !dados.role().isBlank()) {
-            try {
-                String roleStr = dados.role().startsWith("ROLE_")
-                        ? dados.role()
-                        : "ROLE_" + dados.role();
-                cliente.getUsuario().setRole(Role.valueOf(roleStr));
-            } catch (IllegalArgumentException e) {
-                // Exceção, para desfazer o que já foi alterado acima
-                throw new ValidacaoException("Perfil de acesso inválido");
-            }
-        }
-
-        // 4 ── Atualiza status ativo no Cliente
-        if (dados.ativo() != null) {
-            if (dados.ativo()) {
-                cliente.reativar();
-            } else {
-                cliente.inativar();
-            }
-        }
-
-        return ResponseEntity.ok(new DadosDetalhamentoAdmin(cliente));
+        return ResponseEntity.ok(new DadosDetalhamentoAdmin(clienteService.atualizarComoAdmin(id, dados)));
     }
-
-
 }
-
-
-
-

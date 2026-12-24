@@ -2,6 +2,7 @@ package com.projeto.AsmatchSpace.app.Domain.CadastroUsuario;
 
 import com.projeto.AsmatchSpace.app.Domain.CpfUtil;
 import com.projeto.AsmatchSpace.app.Domain.CpfValidator;
+import com.projeto.AsmatchSpace.app.Domain.Usuario.Role;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import com.projeto.AsmatchSpace.app.exception.ConflitoException;
@@ -9,6 +10,9 @@ import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -27,23 +31,93 @@ public class ClienteService {
     private ClienteRepository repository;
     @Autowired
     private UsuarioRepository usuarioRepository;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     public Cliente buscarPorUsuario(Long usuarioId) {
         return repository.findByUsuarioId(usuarioId)
                 .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
     }
 
-    @Transactional
-    public Cliente cadastrar(DadosCadastroCliente dados, Usuario usuario) {
-        String cpf = conferirCpf(dados.cpf(), null);
-        validarDataNascimento(dados.dataNascimento());
-
-        var cliente = new Cliente(dados, usuario, cpf);
-        return repository.save(cliente);
+    public Page<Cliente> listar(Pageable paginacao) {
+        return repository.findAll(paginacao);
     }
 
     @Transactional
-    public Cliente atualizar(Cliente cliente, DadosAtualizarCliente dados) {
+    public Cliente cadastrar(DadosCadastroCliente dados) {
+        conferirEmailLivre(dados.email());
+        String cpf = conferirCpf(dados.cpf(), null);
+        validarDataNascimento(dados.dataNascimento());
+
+        var usuario = new Usuario(dados.email(), passwordEncoder.encode(dados.senha()));
+        usuarioRepository.save(usuario);
+        return repository.save(new Cliente(dados, usuario, cpf));
+    }
+
+    @Transactional
+    public Cliente atualizarPerfil(Long usuarioId, DadosAtualizarCliente dados) {
+        var cliente = buscarPorUsuario(usuarioId);
+        atualizar(cliente, dados);
+        return cliente;
+    }
+
+    /** Usa as mesmas regras do próprio usuário. Se algum dado for recusado, nada é gravado. */
+    @Transactional
+    public Cliente atualizarComoAdmin(Long id, DadosAtualizarClienteAdmin dados) {
+        var cliente = buscarPorId(id);
+
+        atualizar(cliente, new DadosAtualizarCliente(
+                dados.nome(),
+                dados.medicamentos(),
+                dados.telefone(),
+                dados.sexo(),
+                dados.dataNascimento(),
+                dados.problema_respiratorio(),
+                dados.cpf(),
+                dados.alergias(),
+                dados.contatoEmergencia(),
+                dados.endereco()
+        ));
+
+        if (dados.email() != null && !dados.email().isBlank())
+            atualizarEmail(cliente, dados.email());
+
+        if (dados.role() != null && !dados.role().isBlank())
+            cliente.getUsuario().setRole(converterPapel(dados.role()));
+
+        if (dados.ativo() != null) {
+            if (dados.ativo()) cliente.reativar();
+            else cliente.inativar();
+        }
+        return cliente;
+    }
+
+    /** Só bloqueia o acesso; os dados continuam no banco. */
+    @Transactional
+    public void desativar(Long id) {
+        buscarPorId(id).inativar();
+    }
+
+    @Transactional
+    public void excluirPropriaConta(Long usuarioId) {
+        excluir(buscarPorUsuario(usuarioId));
+    }
+
+    @Transactional
+    public void excluirComoAdmin(Long id, Long usuarioIdDoAdmin) {
+        var cliente = buscarPorId(id);
+        // Impede o admin de excluir a própria conta por engano
+        if (cliente.getUsuario().getId().equals(usuarioIdDoAdmin))
+            throw new ValidacaoException("Não é possível excluir a própria conta");
+        excluir(cliente);
+    }
+
+    private Cliente buscarPorId(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
+    }
+
+    private void atualizar(Cliente cliente, DadosAtualizarCliente dados) {
         cliente.atualizarCpf(conferirCpf(dados.cpf(), cliente.getCpf()));
 
         if (!Objects.equals(dados.dataNascimento(), cliente.getDataNascimento()))
@@ -51,26 +125,30 @@ public class ClienteService {
 
         // ✅ atualiza os outros campos
         cliente.atualizarInformacoes(dados);
-
-        return cliente;
     }
 
     /** Exclusão definitiva. O banco apaga junto o diário e os lembretes (ON DELETE CASCADE). */
-    @Transactional
-    public void excluir(Cliente cliente) {
+    private void excluir(Cliente cliente) {
         Usuario usuario = cliente.getUsuario();
         repository.delete(cliente);
         usuarioRepository.delete(usuario);
     }
 
+    private static Role converterPapel(String papel) {
+        try {
+            return Role.valueOf(papel.startsWith("ROLE_") ? papel : "ROLE_" + papel);
+        } catch (IllegalArgumentException e) {
+            throw new ValidacaoException("Perfil de acesso inválido");
+        }
+    }
+
     /** O e-mail é o login, então vale para clientes e usuários, sem diferenciar maiúsculas. */
-    public void conferirEmailLivre(String email) {
+    private void conferirEmailLivre(String email) {
         if (repository.existsByEmailIgnoreCase(email) || usuarioRepository.existsByLoginIgnoreCase(email))
             throw new ConflitoException("E-mail já cadastrado");
     }
 
-    @Transactional
-    public void atualizarEmail(Cliente cliente, String email) {
+    private void atualizarEmail(Cliente cliente, String email) {
         String atual = cliente.getUsuario().getLogin();
         if (!email.equalsIgnoreCase(atual)) {
             if (!email.matches(FORMATO_EMAIL)) throw new ValidacaoException("E-mail inválido");

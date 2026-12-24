@@ -4,7 +4,6 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteService;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.*;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
-import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +22,6 @@ public class LembreteController {
     // ---- Templates ----
 
     @PostMapping("/templates")
-    @Transactional
     public ResponseEntity<DadosDetalhamentoTemplate> cadastrarTemplate(
             @RequestBody @Valid DadosCadastroLembreteTemplate dados,
             @AuthenticationPrincipal Usuario usuario) {
@@ -41,7 +39,6 @@ public class LembreteController {
     }
 
     @GetMapping("/instancias")
-    @Transactional
     public ResponseEntity<List<DadosInstanciaDoDia>> instanciasPorPeriodo(
             @RequestParam(defaultValue = "7") int diasPassados,
             @AuthenticationPrincipal Usuario usuario) {
@@ -51,7 +48,6 @@ public class LembreteController {
     }
 
     @PutMapping("/templates/{id}")
-    @Transactional
     public ResponseEntity<DadosDetalhamentoTemplate> atualizarTemplate(
             @PathVariable Long id,
             @RequestBody @Valid DadosAtualizarLembreteTemplate dados,
@@ -62,7 +58,6 @@ public class LembreteController {
     }
 
     @DeleteMapping("/templates/{id}")
-    @Transactional
     public ResponseEntity<Void> deletarTemplate(
             @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
         Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
@@ -71,7 +66,6 @@ public class LembreteController {
     }
 
     @DeleteMapping("/instancias/{id}")
-    @Transactional
     public ResponseEntity<Void> deletarInstancia(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
@@ -81,7 +75,6 @@ public class LembreteController {
     }
 
     @DeleteMapping("/instancias/{id}/futuras")
-    @Transactional
     public ResponseEntity<Void> deletarInstanciaEFuturas(
             @PathVariable Long id,
             @AuthenticationPrincipal Usuario usuario) {
@@ -94,7 +87,6 @@ public class LembreteController {
 
 
     @GetMapping("/instancias/hoje")
-    @Transactional
     public ResponseEntity<List<DadosInstanciaDoDia>> instanciasDeHoje(
             @AuthenticationPrincipal Usuario usuario) {
         Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
@@ -102,7 +94,6 @@ public class LembreteController {
     }
 
     @PatchMapping("/instancias/{id}/status")
-    @Transactional
     public ResponseEntity<Void> atualizarStatus(
             @PathVariable Long id,
             @RequestParam StatusInstancia status,

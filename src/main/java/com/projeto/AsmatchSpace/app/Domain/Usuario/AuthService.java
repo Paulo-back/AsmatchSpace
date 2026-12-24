@@ -2,18 +2,18 @@ package com.projeto.AsmatchSpace.app.Domain.Usuario;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
+import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.DadosAlterarSenha;
 import com.projeto.AsmatchSpace.app.Security.EmailService;
 import com.projeto.AsmatchSpace.app.Security.LimitadorDeTentativas;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
+import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.transaction.Transactional;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -42,8 +42,9 @@ public class AuthService {
         this.limitador = limitador;
     }
 
+    /** Termina igual com ou sem cadastro, para não revelar quais e-mails existem. */
     @Transactional
-    public ResponseEntity<?> solicitarCodigoRecuperacao(String email) {
+    public void solicitarCodigoRecuperacao(String email) {
         // Antes da consulta: o limite vale igual para e-mail cadastrado ou não
         limitador.registrarPedidoDeCodigo(email);
 
@@ -58,21 +59,20 @@ public class AuthService {
 
             emailService.enviarCodigoRecuperacao(email, codigo);
         }
-
-        // Resposta idêntica com ou sem cadastro — evita enumeração de emails
-        return ResponseEntity.ok(Map.of("mensagem",
-                "Se o email estiver cadastrado, um código foi enviado."));
     }
 
+    /**
+     * Devolve false se o código não vale. Não lança exceção de propósito:
+     * ela desfaria a transação e, com isso, a contagem de erros que cancela o código.
+     */
     @Transactional
-    public ResponseEntity<?> redefinirSenhaComCodigo(RedefinirSenhaComCodigoRequest req) {
+    public boolean redefinirSenhaComCodigo(RedefinirSenhaComCodigoRequest req) {
         Optional<Usuario> opt = usuarioRepository.buscarPorEmailDoClienteComTrava(req.email());
 
         if (opt.isEmpty() || !opt.get().codigoValido(req.codigo())) {
             // Mesma resposta em todos os casos; no 5º erro o código deixa de valer
             opt.ifPresent(u -> u.registrarErroDeCodigo(MAXIMO_TENTATIVAS_CODIGO));
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("mensagem", "Código inválido ou expirado."));
+            return false;
         }
 
         Usuario usuario = opt.get();
@@ -80,6 +80,21 @@ public class AuthService {
         usuario.registrarTrocaDeSenha();
         usuario.limparCodigoRecuperacao(); // uso único
 
-        return ResponseEntity.ok(Map.of("mensagem", "Senha redefinida com sucesso."));
+        return true;
+    }
+
+    @Transactional
+    public void alterarSenha(Long usuarioId, DadosAlterarSenha dados) {
+        // Busca de novo: o usuário logado foi lido fora desta transação, e mudar aquele objeto não gravaria nada
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
+
+        if (!passwordEncoder.matches(dados.senhaAtual(), usuario.getSenha()))
+            throw new ValidacaoException("Senha atual incorreta");
+        if (!dados.novaSenha().equals(dados.confirmarSenha()))
+            throw new ValidacaoException("As senhas não coincidem");
+
+        usuario.setSenha(passwordEncoder.encode(dados.novaSenha()));
+        usuario.registrarTrocaDeSenha();
     }
 }

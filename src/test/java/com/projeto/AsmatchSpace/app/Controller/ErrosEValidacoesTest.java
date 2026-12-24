@@ -71,15 +71,15 @@ class ErrosEValidacoesTest {
         });
         when(diarios.findAllByClienteIdOrderByDataDescHorarioDescIdDesc(any(), any())).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        var clienteService = com(new ClienteService(), "repository", clientes, "usuarioRepository", usuarios);
+        var clienteService = com(new ClienteService(), "repository", clientes, "usuarioRepository", usuarios,
+                "passwordEncoder", new BCryptPasswordEncoder(4));
         var diarioService = com(new DiarioSintomaService(), "repository", diarios);
         var lembreteService = com(new LembreteService(),
                 "templateRepository", templates, "instanciaRepository", instancias);
 
         mvc = MockMvcBuilders.standaloneSetup(
-                com(new ClienteController(), "repository", clientes, "usuarioRepository", usuarios,
-                        "clienteService", clienteService, "passwordEncoder", new BCryptPasswordEncoder(4)),
-                com(new DiarioSintomaController(), "repository", diarios, "clienteService", clienteService,
+                com(new ClienteController(), "clienteService", clienteService),
+                com(new DiarioSintomaController(), "clienteService", clienteService,
                         "diarioService", diarioService),
                 com(new LembreteController(), "lembreteService", lembreteService,
                         "clienteService", clienteService),

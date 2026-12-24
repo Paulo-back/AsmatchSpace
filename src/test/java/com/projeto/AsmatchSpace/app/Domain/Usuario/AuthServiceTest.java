@@ -41,23 +41,23 @@ class AuthServiceTest {
                 LocalDateTime.now(ZoneId.of("America/Sao_Paulo")).plusMinutes(15));
     }
 
-    private int redefinir(String codigo) {
+    private boolean redefinir(String codigo) {
         return service.redefinirSenhaComCodigo(
-                new RedefinirSenhaComCodigoRequest(EMAIL, codigo, "senha-nova")).getStatusCode().value();
+                new RedefinirSenhaComCodigoRequest(EMAIL, codigo, "senha-nova"));
     }
 
     @Test
     void aceitaOCodigoCertoDepoisDeQuatroErros() {
-        for (int i = 0; i < 4; i++) assertEquals(401, redefinir("000000"));
-        assertEquals(200, redefinir("123456"));
+        for (int i = 0; i < 4; i++) assertFalse(redefinir("000000"));
+        assertTrue(redefinir("123456"));
         assertEquals("hash-novo", usuario.getSenha());
-        assertEquals(401, redefinir("123456"), "o código é de uso único");
+        assertFalse(redefinir("123456"), "o código é de uso único");
     }
 
     @Test
     void cancelaOCodigoNoQuintoErro() {
-        for (int i = 0; i < 5; i++) assertEquals(401, redefinir("000000"));
-        assertEquals(401, redefinir("123456"));
+        for (int i = 0; i < 5; i++) assertFalse(redefinir("000000"));
+        assertFalse(redefinir("123456"));
         assertEquals("senha-antiga", usuario.getSenha());
     }
 
@@ -79,10 +79,9 @@ class AuthServiceTest {
     }
 
     @Test
-    void respondeIgualParaEmailCadastradoENaoCadastrado() {
-        var cadastrado = service.solicitarCodigoRecuperacao(EMAIL);
-        var desconhecido = service.solicitarCodigoRecuperacao("ninguem@x.com");
-        assertEquals(cadastrado, desconhecido);
+    void limiteDePedidosEIgualParaEmailCadastradoENaoCadastrado() {
+        service.solicitarCodigoRecuperacao(EMAIL);
+        service.solicitarCodigoRecuperacao("ninguem@x.com");
 
         var erro1 = assertThrows(MuitasTentativasException.class,
                 () -> service.solicitarCodigoRecuperacao(EMAIL));

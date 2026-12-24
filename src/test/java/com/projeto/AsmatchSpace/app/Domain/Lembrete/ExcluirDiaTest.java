@@ -4,7 +4,7 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
+import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -111,7 +111,7 @@ class ExcluirDiaTest {
     void naoExcluiODiaDeOutraPessoa() {
         diasListados();
         Long id = doDia(HOJE).orElseThrow().getId();
-        assertThrows(ResponseStatusException.class, () -> service.deletarInstancia(id, cliente(2L)));
+        assertThrows(AcessoNegadoException.class, () -> service.deletarInstancia(id, cliente(2L)));
         assertEquals(3, diasListados().size());
     }
 }

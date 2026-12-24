@@ -1,5 +1,6 @@
 package com.projeto.AsmatchSpace.app.Controller;
 
+import com.projeto.AsmatchSpace.app.Domain.Usuario.AuthService;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import com.projeto.AsmatchSpace.app.exception.TratadorDeErros;
@@ -35,8 +36,8 @@ class AlterarSenhaTest {
         when(usuarios.findById(1L)).thenReturn(Optional.of(usuario));
 
         var controller = new ClienteController();
-        controller.usuarioRepository = usuarios;
-        ReflectionTestUtils.setField(controller, "passwordEncoder", encoder);
+        ReflectionTestUtils.setField(controller, "authService",
+                new AuthService(null, usuarios, encoder, null, null));
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new TratadorDeErros())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
