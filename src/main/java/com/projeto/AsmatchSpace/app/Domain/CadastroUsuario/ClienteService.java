@@ -1,7 +1,10 @@
 package com.projeto.AsmatchSpace.app.Domain.CadastroUsuario;
 
 import com.projeto.AsmatchSpace.app.Domain.CpfUtil;
+import com.projeto.AsmatchSpace.app.Domain.CpfValidator;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
+import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
+import com.projeto.AsmatchSpace.app.exception.ConflitoException;
 import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,64 +12,76 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ClienteService {
 
     private static final ZoneId ZONA_SP = ZoneId.of("America/Sao_Paulo");
     private static final int IDADE_MAXIMA = 120;
+    private static final String FORMATO_EMAIL = "[^@\\s]+@[^@\\s]+";
 
     @Autowired
     private ClienteRepository repository;
+    @Autowired
+    private UsuarioRepository usuarioRepository;
 
     @Transactional
     public Cliente cadastrar(DadosCadastroCliente dados, Usuario usuario) {
-        String cpfNormalizado = null;
-
-        if (dados.cpf() != null) {
-            cpfNormalizado = CpfUtil.normalizar(dados.cpf());
-
-            if (!CpfUtil.isValido(cpfNormalizado)) {
-                throw new ValidacaoException("CPF inválido");
-            }
-
-            if (repository.existsByCpf(cpfNormalizado)) {
-                throw new ValidacaoException("CPF já cadastrado");
-            }
-        }
-
+        String cpf = conferirCpf(dados.cpf(), null);
         validarDataNascimento(dados.dataNascimento());
 
-        var cliente = new Cliente(dados, usuario, cpfNormalizado);
+        var cliente = new Cliente(dados, usuario, cpf);
         return repository.save(cliente);
     }
 
     @Transactional
     public Cliente atualizar(Cliente cliente, DadosAtualizarCliente dados) {
+        cliente.atualizarCpf(conferirCpf(dados.cpf(), cliente.getCpf()));
 
-        if (dados.cpf() != null) {
-            String cpfNormalizado = CpfUtil.normalizar(dados.cpf());
-
-            if (!CpfUtil.isValido(cpfNormalizado)) {
-                throw new ValidacaoException("CPF inválido");
-            }
-
-
-            if (repository.existsByCpf(cpfNormalizado) &&
-                    !cpfNormalizado.equals(cliente.getCpf())) {
-
-                throw new ValidacaoException("CPF já cadastrado");
-            }
-
-            cliente.atualizarCpf(cpfNormalizado);
-        }
-
-        validarDataNascimento(dados.dataNascimento());
+        if (!Objects.equals(dados.dataNascimento(), cliente.getDataNascimento()))
+            validarDataNascimento(dados.dataNascimento());
 
         // ✅ atualiza os outros campos
         cliente.atualizarInformacoes(dados);
 
         return cliente;
+    }
+
+    /** O e-mail é o login, então vale para clientes e usuários, sem diferenciar maiúsculas. */
+    public void conferirEmailLivre(String email) {
+        if (repository.existsByEmailIgnoreCase(email) || usuarioRepository.existsByLoginIgnoreCase(email))
+            throw new ConflitoException("E-mail já cadastrado");
+    }
+
+    @Transactional
+    public void atualizarEmail(Cliente cliente, String email) {
+        String atual = cliente.getUsuario().getLogin();
+        if (!email.equalsIgnoreCase(atual)) {
+            if (!email.matches(FORMATO_EMAIL)) throw new ValidacaoException("E-mail inválido");
+            conferirEmailLivre(email);
+        }
+        cliente.getUsuario().setLogin(email);
+        cliente.atualizarEmail(email);
+    }
+
+    /**
+     * Devolve o CPF a gravar. Em branco ou igual ao atual não muda nada:
+     * cadastros antigos podem ter um CPF que a regra de hoje recusaria.
+     */
+    private String conferirCpf(String informado, String atual) {
+        if (informado == null || informado.isBlank()) return atual;
+
+        String cpf = CpfUtil.normalizar(informado);
+        if (cpf.equals(CpfUtil.normalizar(atual))) return atual;
+
+        if (!CpfValidator.isValidCPF(cpf)) throw new ValidacaoException("CPF inválido");
+
+        // Edições antigas gravaram o CPF sem pontuação
+        if (repository.existsByCpfIn(List.of(cpf, cpf.replaceAll("\\D", ""))))
+            throw new ConflitoException("CPF já cadastrado");
+        return cpf;
     }
 
     private void validarDataNascimento(LocalDate dataNascimento) {

@@ -1,6 +1,8 @@
 package com.projeto.AsmatchSpace.app.Domain.Diario;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
+import com.projeto.AsmatchSpace.app.Domain.Limite;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +18,7 @@ import java.util.List;
 public class DiarioSintomaService {
 
     private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
+    private static final int MESES_MAXIMO = 12;
 
     @Autowired
     private DiarioSintomaRepository repository;
@@ -32,7 +35,7 @@ public class DiarioSintomaService {
 
     public void deletar(Long id, Cliente cliente) {
         var diario = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Diário não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Diário não encontrado"));
 
         if (!diario.getCliente().getId().equals(cliente.getId()))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode excluir registros de outro usuário.");
@@ -47,6 +50,7 @@ public class DiarioSintomaService {
     }
 
     public List<DiarioSintoma> buscarUltimosMeses(Long clienteId, int meses) {
+        Limite.conferir("O período em meses", meses, 1, MESES_MAXIMO);
         LocalDate fim = LocalDate.now(ZONA_BR);
         LocalDate inicio = fim.minusMonths(meses);
         return repository.buscarPorClienteEPeriodo(clienteId, inicio, fim);

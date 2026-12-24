@@ -1,6 +1,8 @@
 package com.projeto.AsmatchSpace.app.Domain.Lembrete;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
+import com.projeto.AsmatchSpace.app.Domain.Limite;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import java.util.List;
 public class LembreteService {
 
     private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
+    private static final int DIAS_PASSADOS_MAXIMO = 365;
 
     @Autowired private LembreteTemplateRepository templateRepository;
     @Autowired private LembreteInstanciaRepository instanciaRepository;
@@ -28,7 +31,7 @@ public class LembreteService {
 
     public LembreteTemplate buscarTemplatePorId(Long id, Cliente cliente) {
         var template = templateRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Template não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Template não encontrado"));
         verificarDono(template.getCliente().getId(), cliente.getId());
         return template;
     }
@@ -103,7 +106,7 @@ public class LembreteService {
     private LembreteInstancia buscarInstancia(Long instanciaId, Cliente cliente) {
         var instancia = instanciaRepository.findById(instanciaId)
                 .filter(LembreteService::visivel)
-                .orElseThrow(() -> new RuntimeException("Instância não encontrada"));
+                .orElseThrow(() -> new NaoEncontradoException("Instância não encontrada"));
         verificarDono(instancia.getTemplate().getCliente().getId(), cliente.getId());
         return instancia;
     }
@@ -120,6 +123,9 @@ public class LembreteService {
 
     public List<DadosInstanciaDoDia> gerarEListarInstanciasPorPeriodo(
             Cliente cliente, int diasPassados) {
+
+        // Cada dia do período pode criar uma linha por lembrete
+        Limite.conferir("diasPassados", diasPassados, 0, DIAS_PASSADOS_MAXIMO);
 
         LocalDate hoje   = LocalDate.now(ZONA_BR);
         LocalDate inicio = hoje.minusDays(diasPassados);

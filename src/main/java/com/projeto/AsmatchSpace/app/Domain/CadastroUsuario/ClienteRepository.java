@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface ClienteRepository extends JpaRepository<Cliente, Long>{
@@ -28,7 +29,9 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long>{
         """)
     Optional<Cliente> findByUsuarioId(Long usuarioId);
 
-    boolean existsByCpf(String cpf);
+    boolean existsByCpfIn(Collection<String> cpfs);
+
+    boolean existsByEmailIgnoreCase(String email);
 
     Optional<Cliente> findByEmail(String email);
 

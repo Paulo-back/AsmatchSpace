@@ -4,6 +4,7 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.*;
 import com.projeto.AsmatchSpace.app.Security.TokenService;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -30,7 +31,7 @@ public class LembreteController {
 
     private Cliente getClienteLogado(Long usuarioId) {
         return clienteRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
     }
 
     // ---- Templates ----

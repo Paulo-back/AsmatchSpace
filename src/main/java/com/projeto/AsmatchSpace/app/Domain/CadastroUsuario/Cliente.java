@@ -91,9 +91,7 @@ public class Cliente {
 
         if (dados.nome() != null)
             this.nome = dados.nome();
-
-        if (dados.cpf() != null)
-            this.cpf = dados.cpf(); // sem validação aqui
+        // O CPF passa pela validação do ClienteService e entra por atualizarCpf
     }
 
 

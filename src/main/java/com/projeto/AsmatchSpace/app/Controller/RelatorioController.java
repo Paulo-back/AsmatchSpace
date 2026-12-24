@@ -7,6 +7,7 @@ import com.projeto.AsmatchSpace.app.Domain.Diario.DiarioSintomaService;
 import com.projeto.AsmatchSpace.app.Domain.Diario.PDF.DiarioSintomaPdfBuilder;
 import com.projeto.AsmatchSpace.app.Domain.Diario.PDF.RelatorioPdfService;
 import com.projeto.AsmatchSpace.app.Security.TokenService;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +47,7 @@ public class RelatorioController {
 
     private Cliente getClienteLogado(Long usuarioId) {
         return clienteRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado para o usuário logado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado para o usuário logado"));
     }
 
 

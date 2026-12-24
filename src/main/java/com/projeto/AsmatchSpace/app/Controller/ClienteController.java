@@ -5,6 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.Usuario.Role;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import com.projeto.AsmatchSpace.app.Security.TokenService;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
@@ -48,6 +49,8 @@ public class ClienteController {
     public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroCliente dados,
                                     UriComponentsBuilder uriBuilder) {
 
+        clienteService.conferirEmailLivre(dados.email());
+
         var senhaCriptografada = passwordEncoder.encode(dados.senha());
         var usuario = new Usuario(dados.email(), senhaCriptografada);
         usuarioRepository.save(usuario);
@@ -74,7 +77,7 @@ public class ClienteController {
         Long idUsuario = tokenService.getUserId(token);
 
         var cliente = repository.findByUsuarioId(idUsuario)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
 
         return ResponseEntity.ok(new DadosDetalhamentoCliente(cliente));
     }
@@ -85,7 +88,7 @@ public class ClienteController {
         Long usuarioId = tokenService.getUserId(token);
 
         Cliente cliente = repository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
 
         return ResponseEntity.ok(cliente.getId());
     }
@@ -103,7 +106,7 @@ public class ClienteController {
         Long idLogado = tokenService.getUserId(token);
 
         Cliente cliente = repository.findByUsuarioId(idLogado)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
 
         clienteService.atualizar(cliente, dados);
 
@@ -120,7 +123,7 @@ public class ClienteController {
         Long idLogado = tokenService.getUserId(token);
 
         Usuario usuario = usuarioRepository.findById(idLogado)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
 
         // Valida senha atual
         if (!passwordEncoder.matches(dados.senhaAtual(), usuario.getSenha())) {
@@ -167,12 +170,12 @@ public class ClienteController {
         // 3 – ADMIN pode deletar qualquer ID enviado
         if (role.equals("ROLE_ADMIN")) {
             cliente = repository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
         }
         // 4 – USER só deleta o próprio cliente
         else {
             cliente = repository.findByUsuarioId(idLogado)
-                    .orElseThrow(() -> new RuntimeException("Cliente não encontrado para o usuário logado"));
+                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado para o usuário logado"));
         }
 
         // 5 – Executa o delete lógico
@@ -207,7 +210,7 @@ public class ClienteController {
         }
 
         Cliente cliente = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
 
         // Impede o admin de excluir a própria conta por engano
         if (cliente.getUsuario().getId().equals(idLogado)) {
@@ -276,10 +279,10 @@ public class ClienteController {
         }
 
         Cliente cliente = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
 
-        // 1 ── Atualiza campos da entidade Cliente via método existente
-        cliente.atualizarInformacoes(new DadosAtualizarCliente(
+        // 1 ── Atualiza os campos com as mesmas regras do próprio usuário
+        clienteService.atualizar(cliente, new DadosAtualizarCliente(
                 dados.nome(),
                 dados.medicamentos(),
                 dados.telefone(),
@@ -294,8 +297,7 @@ public class ClienteController {
 
         // 2 ── Atualiza login (email) no Usuario vinculado
         if (dados.email() != null && !dados.email().isBlank()) {
-            cliente.getUsuario().setLogin(dados.email());
-            cliente.atualizarEmail(dados.email());
+            clienteService.atualizarEmail(cliente, dados.email());
         }
 
         // 3 ── Atualiza role no Usuario — converte String → enum Role
@@ -306,7 +308,8 @@ public class ClienteController {
                         : "ROLE_" + dados.role();
                 cliente.getUsuario().setRole(Role.valueOf(roleStr));
             } catch (IllegalArgumentException e) {
-                return ResponseEntity.badRequest().build();
+                // Exceção, para desfazer o que já foi alterado acima
+                throw new ValidacaoException("Perfil de acesso inválido");
             }
         }
 

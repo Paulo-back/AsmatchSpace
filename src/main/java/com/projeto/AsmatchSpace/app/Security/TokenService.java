@@ -44,7 +44,7 @@ public class TokenService {
                     .verify(tokenJWT)
                     .getSubject();
         } catch (JWTVerificationException exception){
-            throw new RuntimeException("Token JWT inválido ou expirdo!"+tokenJWT);
+            throw new RuntimeException("Token JWT inválido ou expirado", exception);
         }
 
     }
@@ -59,7 +59,7 @@ public class TokenService {
 
             return decoded.getClaim("id").asLong();
         } catch (JWTVerificationException exception){
-            throw new RuntimeException("Token JWT inválido ou expirdo!" + tokenJWT);
+            throw new RuntimeException("Token JWT inválido ou expirado", exception);
         }
     }
 
@@ -74,7 +74,7 @@ public class TokenService {
             Date iat = decoded.getIssuedAt();
             return iat != null ? iat.toInstant() : null;
         } catch (JWTVerificationException exception) {
-            throw new RuntimeException("Token JWT inválido ou expirado! " + tokenJWT);
+            throw new RuntimeException("Token JWT inválido ou expirado", exception);
         }
     }
 

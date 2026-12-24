@@ -4,6 +4,8 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
 import com.projeto.AsmatchSpace.app.Domain.Diario.*;
 import com.projeto.AsmatchSpace.app.Security.TokenService;
+import com.projeto.AsmatchSpace.app.Domain.Limite;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -17,6 +19,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/diario")
 public class DiarioSintomaController {
+
+    private static final int TAMANHO_MAXIMO_DA_PAGINA = 100;
 
     @Autowired
     private DiarioSintomaRepository repository;
@@ -38,7 +42,7 @@ public class DiarioSintomaController {
 
     private Cliente getClienteLogado(Long usuarioId) {
         return clienteRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado para o usuário logado"));
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado para o usuário logado"));
     }
 
     // ---- CADASTRAR ---- //
@@ -62,6 +66,8 @@ public class DiarioSintomaController {
         Long idUsuario = getUserId(request);
         Cliente cliente = getClienteLogado(idUsuario);
 
+        Limite.conferir("page", page, 0, Integer.MAX_VALUE);
+        Limite.conferir("size", size, 1, TAMANHO_MAXIMO_DA_PAGINA);
         Pageable pageable = PageRequest.of(page, size);
         Page<DadosListagemDiario> resultado = diarioService.listar(cliente.getId(), pageable);
 
@@ -80,7 +86,7 @@ public class DiarioSintomaController {
         Cliente cliente = getClienteLogado(idUsuario);
 
         var diario = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Diário não encontrado"));
+                .orElseThrow(() -> new NaoEncontradoException("Diário não encontrado"));
 
         // Impede atualizar registro de outro cliente
         if (!diario.getCliente().getId().equals(cliente.getId())) {
