@@ -4,20 +4,17 @@ import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.*;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Role;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
-import com.projeto.AsmatchSpace.app.Security.TokenService;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -41,9 +38,6 @@ public class ClienteController {
     @Autowired
     private BCryptPasswordEncoder passwordEncoder;
 
-    @Autowired
-    private TokenService tokenService;
-
     @PostMapping("/cadastro")
     @Transactional
     public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroCliente dados,
@@ -66,31 +60,14 @@ public class ClienteController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<DadosDetalhamentoCliente> getMe(HttpServletRequest request) {
-
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body(null);
-        }
-
-        String token = header.substring(7);
-        Long idUsuario = tokenService.getUserId(token);
-
-        var cliente = repository.findByUsuarioId(idUsuario)
-                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
-
+    public ResponseEntity<DadosDetalhamentoCliente> getMe(@AuthenticationPrincipal Usuario usuario) {
+        var cliente = clienteService.buscarPorUsuario(usuario.getId());
         return ResponseEntity.ok(new DadosDetalhamentoCliente(cliente));
     }
 
     @GetMapping("/me/id")
-    public ResponseEntity<Long> getMeuId(HttpServletRequest request) {
-        String token = request.getHeader("Authorization").substring(7);
-        Long usuarioId = tokenService.getUserId(token);
-
-        Cliente cliente = repository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
-
-        return ResponseEntity.ok(cliente.getId());
+    public ResponseEntity<Long> getMeuId(@AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(clienteService.buscarPorUsuario(usuario.getId()).getId());
     }
 
 
@@ -100,13 +77,9 @@ public class ClienteController {
     @Transactional
     public ResponseEntity<DadosDetalhamentoCliente> atualizarProprioPerfil(
             @RequestBody @Valid DadosAtualizarCliente dados,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal Usuario usuario) {
 
-        String token = request.getHeader("Authorization").substring(7);
-        Long idLogado = tokenService.getUserId(token);
-
-        Cliente cliente = repository.findByUsuarioId(idLogado)
-                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
+        Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 
         clienteService.atualizar(cliente, dados);
 
@@ -117,12 +90,10 @@ public class ClienteController {
     @Transactional
     public ResponseEntity alterarSenha(
             @RequestBody @Valid DadosAlterarSenha dados,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal Usuario logado) {
 
-        String token = request.getHeader("Authorization").substring(7);
-        Long idLogado = tokenService.getUserId(token);
-
-        Usuario usuario = usuarioRepository.findById(idLogado)
+        // O usuário logado foi lido fora desta transação: alterar aquele objeto não gravaria nada
+        Usuario usuario = usuarioRepository.findById(logado.getId())
                 .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
 
         // Valida senha atual
@@ -145,72 +116,35 @@ public class ClienteController {
     @Transactional
     public ResponseEntity inativar(
             @PathVariable Long id,
-            HttpServletRequest request
-    ) {
+            @AuthenticationPrincipal Usuario usuario) {
 
-        // 1 – Extrai o token do header
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body("Token inválido ou ausente");
-        }
-
-        String token = header.substring(7);
-        Long idLogado = tokenService.getUserId(token);
-
-        // 2 – Pega a role do usuário logado
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        String role = authentication.getAuthorities()
-                .stream()
-                .findFirst()
-                .map(GrantedAuthority::getAuthority)
-                .orElse("ROLE_USER");
-
-        // 3 – ADMIN apenas desativa a conta enviada; a exclusão real dele é /excluir/{id}
-        if (role.equals("ROLE_ADMIN")) {
+        // ADMIN apenas desativa a conta enviada; a exclusão real dele é /excluir/{id}
+        if (usuario.getRole() == Role.ROLE_ADMIN) {
             repository.findById(id)
                     .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"))
                     .inativar();
         }
-        // 4 – USER exclui de vez a própria conta. É o "Excluir conta" do app:
-        //     o endereço continua o mesmo para valer também nas versões já instaladas
+        // USER exclui de vez a própria conta. É o "Excluir conta" do app:
+        // o endereço continua o mesmo para valer também nas versões já instaladas
         else {
-            clienteService.excluir(repository.findByUsuarioId(idLogado)
-                    .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado para o usuário logado")));
+            clienteService.excluir(clienteService.buscarPorUsuario(usuario.getId()));
         }
 
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/excluir/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public ResponseEntity excluir(
             @PathVariable Long id,
-            HttpServletRequest request) {
-
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body("Token inválido ou ausente");
-        }
-
-        String token = header.substring(7);
-        Long idLogado = tokenService.getUserId(token);
-
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        String role = authentication.getAuthorities()
-                .stream().findFirst()
-                .map(GrantedAuthority::getAuthority)
-                .orElse("ROLE_USER");
-
-        // Exclusão real é exclusiva de ADMIN
-        if (!"ROLE_ADMIN".equals(role)) {
-            return ResponseEntity.status(403).build();
-        }
+            @AuthenticationPrincipal Usuario usuario) {
 
         Cliente cliente = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
 
         // Impede o admin de excluir a própria conta por engano
-        if (cliente.getUsuario().getId().equals(idLogado)) {
+        if (cliente.getUsuario().getId().equals(usuario.getId())) {
             return ResponseEntity.status(400).body("Não é possível excluir a própria conta");
         }
 
@@ -222,55 +156,21 @@ public class ClienteController {
 
 
     @GetMapping("/listagem")
-    public ResponseEntity<Page<?>> listar(
-            @PageableDefault(size = 10, sort = {"nome"}) Pageable paginacao,
-            HttpServletRequest request) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Page<DadosDetalhamentoAdmin>> listar(
+            @PageableDefault(size = 10, sort = {"nome"}) Pageable paginacao) {
 
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        String role = authentication.getAuthorities()
-                .stream().findFirst()
-                .map(GrantedAuthority::getAuthority)
-                .orElse("ROLE_USER");
-
-        if ("ROLE_ADMIN".equals(role)) {
-            // Admin vê todos + dados completos (incluindo role e ativo)
-            var page = repository.findAll(paginacao)
-                    .map(DadosDetalhamentoAdmin::new);
-            return ResponseEntity.ok(page);
-        }
-
-        // Usuários comuns: só ativos, só dados básicos
-        var page = repository.findAllByAtivoTrue(paginacao)
-                .map(DadosListagemClientes::new);
-        return ResponseEntity.ok(page);
+        return ResponseEntity.ok(repository.findAll(paginacao).map(DadosDetalhamentoAdmin::new));
     }
 
     // 2 ── ATUALIZAÇÃO ADMIN
 
     @PutMapping("/atualizar/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public ResponseEntity<DadosDetalhamentoAdmin> atualizar(
             @PathVariable Long id,
-            @RequestBody @Valid DadosAtualizarClienteAdmin dados,
-            HttpServletRequest request) {
-
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).build();
-        }
-
-        String token    = header.substring(7);
-        Long   idLogado = tokenService.getUserId(token);
-
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        String roleAtual = authentication.getAuthorities()
-                .stream().findFirst()
-                .map(GrantedAuthority::getAuthority)
-                .orElse("ROLE_USER");
-
-        if (!"ROLE_ADMIN".equals(roleAtual)) {
-            return ResponseEntity.status(403).build();
-        }
+            @RequestBody @Valid DadosAtualizarClienteAdmin dados) {
 
         Cliente cliente = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));

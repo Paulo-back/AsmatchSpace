@@ -5,6 +5,7 @@ import com.projeto.AsmatchSpace.app.Domain.CpfValidator;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import com.projeto.AsmatchSpace.app.exception.ConflitoException;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
 import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,11 @@ public class ClienteService {
     private ClienteRepository repository;
     @Autowired
     private UsuarioRepository usuarioRepository;
+
+    public Cliente buscarPorUsuario(Long usuarioId) {
+        return repository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado"));
+    }
 
     @Transactional
     public Cliente cadastrar(DadosCadastroCliente dados, Usuario usuario) {

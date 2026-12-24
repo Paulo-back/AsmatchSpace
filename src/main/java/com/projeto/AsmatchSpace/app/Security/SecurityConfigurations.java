@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -16,6 +17,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfigurations {
 
     @Autowired
@@ -42,7 +44,6 @@ public class SecurityConfigurations {
                                 "/error",
                                 "/actuator/**",
                                 "/login",
-                                "/teste-email",
                                 "/clientes/cadastro",
                                 "/auth/recuperar-senha/solicitar",
                                 "/auth/recuperar-senha/redefinir",
@@ -51,20 +52,7 @@ public class SecurityConfigurations {
                                 "/swagger-ui/**"
                         ).permitAll()
 
-                        // ADMIN apenas
-                        .requestMatchers("/clientes/listagem").hasRole("ADMIN")
-
-                        // Endpoints que exigem autenticação (usuário logado)
-                        .requestMatchers(
-                                "/clientes/atualizar",
-                                "/clientes/inativar/**",
-                                "/clientes/delete/**",
-                                "/lembretes/**",
-                                "/diario/**",
-                                "/relatorios/**"
-                        ).authenticated()
-
-                        // Qualquer outra rota exige autenticação
+                        // Qualquer outra rota exige autenticação; as de ADMIN têm @PreAuthorize no controller
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)

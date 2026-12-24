@@ -1,12 +1,11 @@
 package com.projeto.AsmatchSpace.app.Controller;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
-import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteRepository;
+import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.ClienteService;
 import com.projeto.AsmatchSpace.app.Domain.Diario.*;
-import com.projeto.AsmatchSpace.app.Security.TokenService;
+import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Limite;
 import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -25,32 +25,16 @@ public class DiarioSintomaController {
     @Autowired
     private DiarioSintomaRepository repository;
     @Autowired
-    private ClienteRepository clienteRepository;
-    @Autowired
-    private TokenService tokenService;
+    private ClienteService clienteService;
 
     @Autowired
     private DiarioSintomaService diarioService;
 
-    private Long getUserId(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer "))
-            throw new RuntimeException("Token não enviado");
-
-        return tokenService.getUserId(header.replace("Bearer ", ""));
-    }
-
-    private Cliente getClienteLogado(Long usuarioId) {
-        return clienteRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new NaoEncontradoException("Cliente não encontrado para o usuário logado"));
-    }
-
     // ---- CADASTRAR ---- //
     @PostMapping("/cadastro")
     @Transactional
-    public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroDiario dados, HttpServletRequest request) {
-        Long idUsuario = getUserId(request);
-        Cliente cliente = getClienteLogado(idUsuario);
+    public ResponseEntity cadastrar(@RequestBody @Valid DadosCadastroDiario dados, @AuthenticationPrincipal Usuario usuario) {
+        Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 
         var diario = diarioService.cadastrar(dados, cliente);
         return ResponseEntity.ok(new DadosDetalhamentoDiario(diario));
@@ -61,10 +45,9 @@ public class DiarioSintomaController {
     public ResponseEntity<Page<DadosListagemDiario>> listar(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal Usuario usuario) {
 
-        Long idUsuario = getUserId(request);
-        Cliente cliente = getClienteLogado(idUsuario);
+        Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 
         Limite.conferir("page", page, 0, Integer.MAX_VALUE);
         Limite.conferir("size", size, 1, TAMANHO_MAXIMO_DA_PAGINA);
@@ -80,10 +63,9 @@ public class DiarioSintomaController {
     public ResponseEntity<?> atualizar(
             @PathVariable Long id,
             @RequestBody @Valid DadosAtualizarDiario dados,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal Usuario usuario) {
 
-        Long idUsuario = getUserId(request);
-        Cliente cliente = getClienteLogado(idUsuario);
+        Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 
         var diario = repository.findById(id)
                 .orElseThrow(() -> new NaoEncontradoException("Diário não encontrado"));
@@ -103,9 +85,8 @@ public class DiarioSintomaController {
     // ---- DELETAR ---- //
     @DeleteMapping("/delete/{id}")
     @Transactional
-    public ResponseEntity deletar(@PathVariable Long id, HttpServletRequest request) {
-        Long idUsuario = getUserId(request);
-        Cliente cliente = getClienteLogado(idUsuario);
+    public ResponseEntity deletar(@PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        Cliente cliente = clienteService.buscarPorUsuario(usuario.getId());
 
         diarioService.deletar(id, cliente);
         return ResponseEntity.noContent().build();

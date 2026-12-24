@@ -55,16 +55,20 @@ public class SecurityFilter extends OncePerRequestFilter {
      */
     private Usuario usuarioDoToken(String tokenJWT) {
         String login;
+        Long id;
         Instant emitidoEm;
         try {
             login = tokenService.getSubject(tokenJWT);
+            id = tokenService.getUserId(tokenJWT);
             emitidoEm = tokenService.getIssuedAt(tokenJWT);
         } catch (RuntimeException e) {
             return null; // token inválido ou expirado
         }
 
-        // Recusa contas desativadas e tokens emitidos antes da última troca de senha
+        // Recusa contas desativadas e tokens emitidos antes da última troca de senha.
+        // O id também precisa bater: o e-mail do token pode ter passado para outra conta
         return repository.findByLogin(login)
+                .filter(usuario -> usuario.getId().equals(id))
                 .filter(Usuario::contaAtiva)
                 .filter(usuario -> !emitidoAntesDaTrocaDeSenha(emitidoEm, usuario))
                 .orElse(null);

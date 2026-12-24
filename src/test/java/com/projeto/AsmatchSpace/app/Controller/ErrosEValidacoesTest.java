@@ -10,6 +10,7 @@ import com.projeto.AsmatchSpace.app.Domain.Diario.PDF.RelatorioPdfService;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.LembreteInstanciaRepository;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.LembreteService;
 import com.projeto.AsmatchSpace.app.Domain.Lembrete.LembreteTemplateRepository;
+import com.projeto.AsmatchSpace.app.Domain.Usuario.Role;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import com.projeto.AsmatchSpace.app.Security.TokenService;
@@ -22,9 +23,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -52,7 +53,6 @@ class ErrosEValidacoesTest {
     private final DiarioSintomaRepository diarios = mock(DiarioSintomaRepository.class);
     private final LembreteTemplateRepository templates = mock(LembreteTemplateRepository.class);
     private final LembreteInstanciaRepository instancias = mock(LembreteInstanciaRepository.class);
-    private final TokenService tokens = mock(TokenService.class);
 
     private final Cliente ana = new Cliente();
     private MockMvc mvc;
@@ -63,7 +63,6 @@ class ErrosEValidacoesTest {
         ReflectionTestUtils.setField(ana, "usuario", new Usuario("ana@x.com", "hash"));
         ana.atualizarEmail("ana@x.com");
 
-        when(tokens.getUserId(any())).thenReturn(1L);
         when(clientes.findByUsuarioId(1L)).thenReturn(Optional.of(ana));
         when(clientes.findById(1L)).thenReturn(Optional.of(ana));
         when(clientes.save(any())).thenAnswer(i -> {
@@ -79,15 +78,15 @@ class ErrosEValidacoesTest {
 
         mvc = MockMvcBuilders.standaloneSetup(
                 com(new ClienteController(), "repository", clientes, "usuarioRepository", usuarios,
-                        "clienteService", clienteService, "passwordEncoder", new BCryptPasswordEncoder(4),
-                        "tokenService", tokens),
-                com(new DiarioSintomaController(), "repository", diarios, "clienteRepository", clientes,
-                        "tokenService", tokens, "diarioService", diarioService),
+                        "clienteService", clienteService, "passwordEncoder", new BCryptPasswordEncoder(4)),
+                com(new DiarioSintomaController(), "repository", diarios, "clienteService", clienteService,
+                        "diarioService", diarioService),
                 com(new LembreteController(), "lembreteService", lembreteService,
-                        "clienteRepository", clientes, "tokenService", tokens),
+                        "clienteService", clienteService),
                 com(new RelatorioController(), "pdfService", mock(RelatorioPdfService.class),
-                        "diarioService", diarioService, "clienteRepository", clientes, "tokenService", tokens)
-        ).setControllerAdvice(new TratadorDeErros()).build();
+                        "diarioService", diarioService, "clienteService", clienteService)
+        ).setControllerAdvice(new TratadorDeErros())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
         entrarComo("ROLE_USER");
     }
 
@@ -103,13 +102,15 @@ class ErrosEValidacoesTest {
     }
 
     private static void entrarComo(String papel) {
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                "x", null, AuthorityUtils.createAuthorityList(papel)));
+        var logado = new Usuario("ana@x.com", "hash");
+        logado.setId(1L);
+        logado.setRole(Role.valueOf(papel));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(logado, null, logado.getAuthorities()));
     }
 
     private ResultActions pedir(MockHttpServletRequestBuilder pedido, String json) throws Exception {
-        return mvc.perform(pedido.header("Authorization", "Bearer t")
-                .contentType(MediaType.APPLICATION_JSON).content(json));
+        return mvc.perform(pedido.contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     private void recusa(int codigo, String mensagem, MockHttpServletRequestBuilder pedido, String json)

@@ -165,17 +165,28 @@ class AcessoTest extends ServidorDeTeste {
         }).toList();
     }
 
-    // ---- Comportamentos a rever: registrados como são hoje, não como deveriam ser ----
+    @Test
+    void aPalavraBearerValeEmMaiusculasOuMinusculas() {
+        for (String caminho : List.of("/clientes/me", "/clientes/me/id", "/diario/listar",
+                "/lembretes/templates", "/relatorios/diario/1"))
+            pedir("GET", caminho, "bearer " + ana.token(), null).espera(200);
+    }
 
     @Test
-    void aRever_bearerMinusculoPassaPelaSegurancaMasOsControllersRecusam() {
-        String minusculo = "bearer " + ana.token();
-        pedir("GET", "/clientes/me/id", minusculo, null).espera(200);
-        pedir("GET", "/clientes/me", minusculo, null).espera(401);
-        pedir("GET", "/diario/listar", minusculo, null).espera(500);
-        pedir("GET", "/lembretes/templates", minusculo, null).espera(500);
-        pedir("GET", "/relatorios/diario/1", minusculo, null).espera(500);
+    void tokenAntigoNaoValeQuandoOEmailPassaParaOutraConta() {
+        Conta admin = novoAdmin();
+        Conta bia = novaConta("bia");
+        pedir("PUT", "/clientes/atualizar/" + ana.clienteId(), admin,
+                "{\"email\":\"%s\"}".formatted(novoEmail("ana.nova"))).espera(200);
+        pedir("PUT", "/clientes/atualizar/" + bia.clienteId(), admin,
+                "{\"email\":\"%s\",\"role\":\"ADMIN\"}".formatted(ana.email())).espera(200);
+
+        entrar(ana.email(), SENHA).espera(200); // o e-mail vale, agora para a Bia
+        for (String caminho : List.of("/clientes/me", "/clientes/listagem", "/diario/listar"))
+            pedir("GET", caminho, ana).espera(401);
     }
+
+    // ---- Comportamento a rever: registrado como é hoje, não como deveria ser ----
 
     @Test
     void aRever_enderecoDeAuthInexistenteSemTokenResponde200() {

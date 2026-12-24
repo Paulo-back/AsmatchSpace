@@ -30,7 +30,9 @@ class SecurityFilterTest {
     SecurityFilterTest() {
         ReflectionTestUtils.setField(filtro, "tokenService", tokens);
         ReflectionTestUtils.setField(filtro, "repository", usuarios);
+        usuario.setId(1L);
         usuario.setCliente(cliente);
+        when(tokens.getUserId("jwt")).thenReturn(1L);
         when(tokens.getSubject("jwt")).thenReturn("a@x.com");
         when(usuarios.findByLogin("a@x.com")).thenReturn(Optional.of(usuario));
     }
@@ -74,6 +76,14 @@ class SecurityFilterTest {
         when(cliente.getAtivo()).thenReturn(true);
         when(tokens.getIssuedAt("jwt")).thenReturn(Instant.now().minusSeconds(60));
         usuario.registrarTrocaDeSenha();
+        assertNull(autenticacaoDepoisDoFiltro());
+    }
+
+    @Test
+    void tokenNaoValeSeOEmailPassouParaOutraConta() throws Exception {
+        when(cliente.getAtivo()).thenReturn(true);
+        when(tokens.getUserId("jwt")).thenReturn(2L, (Long) null);
+        assertNull(autenticacaoDepoisDoFiltro());
         assertNull(autenticacaoDepoisDoFiltro());
     }
 

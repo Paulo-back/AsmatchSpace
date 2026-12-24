@@ -2,11 +2,15 @@ package com.projeto.AsmatchSpace.app.Controller;
 
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
-import com.projeto.AsmatchSpace.app.Security.TokenService;
 import com.projeto.AsmatchSpace.app.exception.TratadorDeErros;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -27,20 +31,32 @@ class AlterarSenhaTest {
     private final MockMvc mvc;
 
     AlterarSenhaTest() {
-        var tokens = mock(TokenService.class);
         var usuarios = mock(UsuarioRepository.class);
-        when(tokens.getUserId("jwt")).thenReturn(1L);
         when(usuarios.findById(1L)).thenReturn(Optional.of(usuario));
 
         var controller = new ClienteController();
         controller.usuarioRepository = usuarios;
-        ReflectionTestUtils.setField(controller, "tokenService", tokens);
         ReflectionTestUtils.setField(controller, "passwordEncoder", encoder);
-        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new TratadorDeErros()).build();
+        mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new TratadorDeErros())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+    }
+
+    @BeforeEach
+    void entrar() {
+        // Objeto separado, como na segurança: a senha tem de mudar no usuário do banco, não neste
+        var logado = new Usuario("a@x.com", "hash");
+        logado.setId(1L);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(logado, null, logado.getAuthorities()));
+    }
+
+    @AfterEach
+    void sair() {
+        SecurityContextHolder.clearContext();
     }
 
     private ResultActions trocar(String atual, String nova, String confirmar) throws Exception {
-        return mvc.perform(put("/clientes/senha").header("Authorization", "Bearer jwt")
+        return mvc.perform(put("/clientes/senha")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"senhaAtual\":\"" + atual + "\",\"novaSenha\":\"" + nova
                         + "\",\"confirmarSenha\":\"" + confirmar + "\"}"));
