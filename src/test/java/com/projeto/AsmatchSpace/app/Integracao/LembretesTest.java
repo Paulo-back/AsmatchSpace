@@ -157,6 +157,49 @@ class LembretesTest extends ServidorDeTeste {
         recusa(FIM_ERRADO, "PUT", editar, "{\"titulo\":\"X\",\"dataFim\":\"" + hoje().minusDays(3) + "\"}");
     }
 
+    private static final String FORA_DO_PERIODO =
+            "Nenhum dos dias escolhidos cai entre o início e a data final. Mude os dias ou as datas.";
+
+    /** Semanal só no dia da semana da data. */
+    private static String semanalEm(LocalDate data) {
+        return ",\"tipoRecorrencia\":\"SEMANAL\",\"diasSemana\":\"" + data.getDayOfWeek().getValue() + "\"";
+    }
+
+    private static String fim(LocalDate data) {
+        return ",\"dataFim\":\"" + data + "\"";
+    }
+
+    @Test
+    void recusaSemanalSemNenhumDosDiasNoPeriodo() {
+        String amanha = fim(hoje().plusDays(1));
+        recusa(FORA_DO_PERIODO, "POST", "/lembretes/templates", corpo(semanalEm(hoje().plusDays(2)) + amanha));
+
+        // Em andamento, a nova repetição vale de hoje em diante
+        String editar = "/lembretes/templates/" + novoLembrete(ana, hoje().minusDays(9), DIARIA + amanha);
+        dias();
+        recusa(FORA_DO_PERIODO, "PUT", editar, "{\"titulo\":\"X\"" + semanalEm(hoje().plusDays(2)) + "}");
+        pedir("PUT", editar, ana, "{\"titulo\":\"X\"" + semanalEm(hoje().plusDays(1)) + "}").espera(200);
+    }
+
+    @Test
+    void semanalQueJaApareceuPodeSerEncerradoAntes() {
+        LocalDate ontem = hoje().minusDays(1);
+        String editar = "/lembretes/templates/" + novoLembrete(ana, hoje().minusDays(9), semanalEm(ontem));
+        dias();
+        pedir("PUT", editar, ana, "{\"titulo\":\"X\"" + fim(hoje()) + "}").espera(200);
+        assertEquals(List.of(ontem.toString(), ontem.minusDays(7).toString()), dias());
+    }
+
+    @Test
+    void semanalAntigoSemDiaNoPeriodoAindaPodeTerOTituloEditado() {
+        String semanal = semanalEm(hoje().plusDays(2));
+        Long id = novoLembrete(ana, hoje(), semanal);
+        banco.update("UPDATE lembrete_templates SET data_fim = ? WHERE id = ?", hoje().plusDays(1), id);
+        pedir("PUT", "/lembretes/templates/" + id, ana,
+                corpo(semanal + fim(hoje().plusDays(1))).replace("Bombinha", "Novo")).espera(200);
+        assertEquals("Novo", pedir("GET", "/lembretes/templates", ana).json().get(0).path("titulo").asText());
+    }
+
     @Test
     void mudarARepeticaoDeUmEncerradoPedeNovaDataFinal() {
         String editar = "/lembretes/templates/" + novoLembrete(ana, hoje().minusDays(9),

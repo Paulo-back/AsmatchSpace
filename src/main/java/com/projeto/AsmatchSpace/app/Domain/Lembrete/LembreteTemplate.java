@@ -75,7 +75,14 @@ public class LembreteTemplate {
             return "Escolha ao menos um dia da semana.";
         if (dataFim != null && dataFim.isBefore(dataInicio))
             return "A data final já passou ou é anterior ao início. Escolha outra.";
+        if (!apareceNaPrimeiraSemana())
+            return "Nenhum dos dias escolhidos cai entre o início e a data final. Mude os dias ou as datas.";
         return null;
+    }
+
+    /** Em 7 dias cabem todos os dias da semana: se nenhum serve, os seguintes também não. */
+    private boolean apareceNaPrimeiraSemana() {
+        return dataInicio.datesUntil(dataInicio.plusDays(7)).anyMatch(this::ativoEm);
     }
 
     public boolean ativoEm(LocalDate data) {

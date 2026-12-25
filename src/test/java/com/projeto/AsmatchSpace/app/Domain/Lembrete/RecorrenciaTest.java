@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Datas fixas, para as viradas de mês e de ano serem sempre testadas. */
 class RecorrenciaTest {
@@ -54,5 +55,34 @@ class RecorrenciaTest {
         for (String diasSemana : new String[]{null, ""})
             assertEquals(List.of(),
                     dias("2026-07-01", "2026-07-31", "2026-07-01", null, TipoRecorrencia.SEMANAL, diasSemana));
+    }
+
+    private static final String FORA_DO_PERIODO =
+            "Nenhum dos dias escolhidos cai entre o início e a data final. Mude os dias ou as datas.";
+
+    private static String motivo(String inicio, String fim, TipoRecorrencia tipo, String diasSemana) {
+        return new LembreteTemplate(new DadosCadastroLembreteTemplate("Bombinha", LocalTime.of(8, 0),
+                LocalDate.parse(inicio), fim == null ? null : LocalDate.parse(fim), tipo, diasSemana), null)
+                .motivoParaNuncaAparecer();
+    }
+
+    @Test
+    void semanalPrecisaDeUmDosDiasDentroDoPeriodo() {
+        // De quinta, 31/12, a domingo, 03/01
+        assertEquals(FORA_DO_PERIODO, motivo("2026-12-31", "2027-01-03", TipoRecorrencia.SEMANAL, "1,2,3"));
+        assertNull(motivo("2026-12-31", "2027-01-03", TipoRecorrencia.SEMANAL, "4")); // no início
+        assertNull(motivo("2026-12-31", "2027-01-03", TipoRecorrencia.SEMANAL, "7")); // na data final
+        assertNull(motivo("2026-12-31", "2027-01-03", TipoRecorrencia.SEMANAL, "1,5")); // já em 2027
+        // A quarta só chega no sétimo dia
+        assertEquals(FORA_DO_PERIODO, motivo("2026-12-31", "2027-01-05", TipoRecorrencia.SEMANAL, "3"));
+        assertNull(motivo("2026-12-31", "2027-01-06", TipoRecorrencia.SEMANAL, "3"));
+        assertNull(motivo("2026-12-31", "2027-12-31", TipoRecorrencia.SEMANAL, "3"));
+    }
+
+    @Test
+    void semDataFinalOuSemDiasEscolhidosOPeriodoSempreServe() {
+        assertNull(motivo("2026-12-31", null, TipoRecorrencia.SEMANAL, "3"));
+        assertNull(motivo("2026-12-31", "2026-12-31", TipoRecorrencia.DIARIA, null));
+        assertNull(motivo("2026-12-31", "2027-01-03", TipoRecorrencia.NENHUMA, null));
     }
 }
