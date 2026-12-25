@@ -1,47 +1,66 @@
 package com.projeto.AsmatchSpace.app.Domain.Diario;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.projeto.AsmatchSpace.app.Domain.Limite;
+import com.projeto.AsmatchSpace.app.exception.AcessoNegadoException;
+import com.projeto.AsmatchSpace.app.exception.NaoEncontradoException;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
+@Transactional
+@RequiredArgsConstructor
 public class DiarioSintomaService {
 
-    @Autowired
-    private DiarioSintomaRepository repository;
+    private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
+    private static final int MESES_MAXIMO = 12;
+
+    private final DiarioSintomaRepository repository;
 
 
 
     public DiarioSintoma cadastrar(DadosCadastroDiario dados, Cliente cliente) {
-        var diario = new DiarioSintoma(dados, cliente);
-        return repository.save(diario);
+        // O app repete o envio quando não recebe a resposta: o mesmo registro não entra duas vezes
+        return repository.findFirstByClienteIdAndDataAndHorarioAndTituloAndIntensidadeAndDescricao(
+                        cliente.getId(), dados.data(), dados.horario(),
+                        dados.titulo(), dados.intensidade(), dados.descricao())
+                .orElseGet(() -> repository.save(new DiarioSintoma(dados, cliente)));
+    }
+
+    public DiarioSintoma atualizar(Long id, DadosAtualizarDiario dados, Cliente cliente) {
+        var diario = buscarDoDono(id, cliente, "Você não pode atualizar registros de outro usuário.");
+        diario.atualizarInformacoes(dados);
+        return diario;
     }
 
     public void deletar(Long id, Cliente cliente) {
-        var diario = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Diário não encontrado"));
-
-        if (!diario.getCliente().getId().equals(cliente.getId()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode excluir registros de outro usuário.");
-
-        repository.delete(diario);
+        repository.delete(buscarDoDono(id, cliente, "Você não pode excluir registros de outro usuário."));
     }
 
+    private DiarioSintoma buscarDoDono(Long id, Cliente cliente, String recusa) {
+        var diario = repository.findById(id)
+                .orElseThrow(() -> new NaoEncontradoException("Diário não encontrado"));
+
+        if (!diario.getCliente().getId().equals(cliente.getId()))
+            throw new AcessoNegadoException(recusa);
+        return diario;
+    }
 
     public Page<DadosListagemDiario> listar(Long clienteId, Pageable pageable) {
-        return repository.findAllByClienteIdOrderByDataDesc(clienteId, pageable)
+        return repository.findAllByClienteIdOrderByDataDescHorarioDescIdDesc(clienteId, pageable)
                 .map(DadosListagemDiario::new);
     }
 
     public List<DiarioSintoma> buscarUltimosMeses(Long clienteId, int meses) {
-        LocalDate fim = LocalDate.now();
+        Limite.conferir("O período em meses", meses, 1, MESES_MAXIMO);
+        LocalDate fim = LocalDate.now(ZONA_BR);
         LocalDate inicio = fim.minusMonths(meses);
         return repository.buscarPorClienteEPeriodo(clienteId, inicio, fim);
     }

@@ -1,5 +1,8 @@
 package com.projeto.AsmatchSpace.app.Security;
 
+import com.projeto.AsmatchSpace.app.Domain.Usuario.EnviadorDeEmail;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -9,18 +12,21 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-public class EmailService {
+public class BrevoEmailService implements EnviadorDeEmail {
+
+    private static final Logger log = LoggerFactory.getLogger(BrevoEmailService.class);
 
     private final RestClient restClient;
 
-    public EmailService(@Value("${brevo.api.key}") String apiKey) {
-        this.restClient = RestClient.builder()
+    public BrevoEmailService(RestClient.Builder builder, @Value("${brevo.api.key}") String apiKey) {
+        this.restClient = builder
                 .baseUrl("https://api.brevo.com/v3")
                 .defaultHeader("api-key", apiKey)
                 .defaultHeader("Content-Type", "application/json")
                 .build();
     }
 
+    @Override
     @Async
     public void enviarCodigoRecuperacao(String destinatario, String codigo) {
         Map<String, Object> body = Map.of(
@@ -43,7 +49,7 @@ public class EmailService {
                     .toBodilessEntity();
         } catch (Exception e) {
             // Não propaga: falha de email não deve derrubar o fluxo (e é @Async)
-            System.err.println("Falha ao enviar email de recuperação: " + e.getMessage());
+            log.error("Falha ao enviar email de recuperação", e);
         }
     }
 }

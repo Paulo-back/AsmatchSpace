@@ -52,7 +52,7 @@ public class DiarioSintomaPdfBuilder {
             cabecalho.addCell(logoCell);
 
             PdfPCell tituloCell = new PdfPCell(
-                    new Phrase("Relatório de Sintomas - Últimos " + meses + " meses", tituloFont));
+                    new Phrase("Relatório de Sintomas - " + (meses == 1 ? "Último mês" : "Últimos " + meses + " meses"), tituloFont));
             tituloCell.setBorder(Rectangle.NO_BORDER);
             tituloCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
             tituloCell.setHorizontalAlignment(Element.ALIGN_CENTER);
@@ -74,13 +74,13 @@ public class DiarioSintomaPdfBuilder {
             Font tableFont  = new Font(Font.HELVETICA, 11);
             Font headerFont = new Font(Font.HELVETICA, 11, Font.BOLD, Color.WHITE);
 
-            PdfPTable tabela = new PdfPTable(4);
+            PdfPTable tabela = new PdfPTable(5);
             tabela.setWidthPercentage(100);
             tabela.setSpacingBefore(4f);
-            tabela.setWidths(new float[]{2.2f, 2f, 3f, 6f});
+            tabela.setWidths(new float[]{2.3f, 1.8f, 3.4f, 2.6f, 5f});
             tabela.setHeaderRows(1); // repete o cabeçalho em cada página
 
-            for (String h : new String[]{"Data", "Horário", "Intensidade", "Descrição"}) {
+            for (String h : new String[]{"Data", "Horário", "Sintoma", "Intensidade", "Descrição"}) {
                 PdfPCell cell = new PdfPCell(new Phrase(h, headerFont));
                 cell.setBackgroundColor(HEADER_COLOR);
                 cell.setHorizontalAlignment(Element.ALIGN_CENTER);
@@ -93,7 +93,7 @@ public class DiarioSintomaPdfBuilder {
             if (dados.isEmpty()) {
                 PdfPCell vazio = new PdfPCell(
                         new Phrase("Nenhum sintoma registrado no período.", tableFont));
-                vazio.setColspan(4);
+                vazio.setColspan(5);
                 vazio.setHorizontalAlignment(Element.ALIGN_CENTER);
                 vazio.setPadding(12);
                 vazio.setBorderColor(BORDA);
@@ -106,7 +106,10 @@ public class DiarioSintomaPdfBuilder {
 
                     tabela.addCell(cell(d.getData().format(BR_DATE), fundo, tableFont, Element.ALIGN_CENTER));
                     tabela.addCell(cell(d.getHorario().format(BR_TIME), fundo, tableFont, Element.ALIGN_CENTER));
-                    tabela.addCell(cell(d.getIntensidade(), fundo, tableFont, Element.ALIGN_LEFT));
+                    // Sem título é registro antigo: o que está em intensidade é o título digitado
+                    boolean antigo = d.getTitulo() == null;
+                    tabela.addCell(cell(antigo ? d.getIntensidade() : d.getTitulo(), fundo, tableFont, Element.ALIGN_LEFT));
+                    tabela.addCell(cell(antigo ? "-" : d.getIntensidade(), fundo, tableFont, Element.ALIGN_LEFT));
                     tabela.addCell(cell(d.getDescricao(), fundo, tableFont, Element.ALIGN_LEFT));
                 }
             }

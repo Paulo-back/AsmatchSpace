@@ -1,27 +1,26 @@
 package com.projeto.AsmatchSpace.app.Security;
 
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
+@RequiredArgsConstructor
 public class SecurityConfigurations {
 
-    @Autowired
-    private SecurityFilter securityFilter;
-    @Autowired
-    private JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+    private final SecurityFilter securityFilter;
+    private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -42,7 +41,6 @@ public class SecurityConfigurations {
                                 "/error",
                                 "/actuator/**",
                                 "/login",
-                                "/teste-email",
                                 "/clientes/cadastro",
                                 "/auth/recuperar-senha/solicitar",
                                 "/auth/recuperar-senha/redefinir",
@@ -51,20 +49,7 @@ public class SecurityConfigurations {
                                 "/swagger-ui/**"
                         ).permitAll()
 
-                        // ADMIN apenas
-                        .requestMatchers("/clientes/listagem").hasRole("ADMIN")
-
-                        // Endpoints que exigem autenticação (usuário logado)
-                        .requestMatchers(
-                                "/clientes/atualizar",
-                                "/clientes/inativar/**",
-                                "/clientes/delete/**",
-                                "/lembretes/**",
-                                "/diario/**",
-                                "/relatorios/**"
-                        ).authenticated()
-
-                        // Qualquer outra rota exige autenticação
+                        // Qualquer outra rota exige autenticação; as de ADMIN têm @PreAuthorize no controller
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
@@ -76,11 +61,3 @@ public class SecurityConfigurations {
         return configuration.getAuthenticationManager();
     }
 }
-
-
-//        @Bean
-//        public PasswordEncoder passwordEncoder(){
-//            return new BCryptPasswordEncoder();
-//        }
-//
-//}

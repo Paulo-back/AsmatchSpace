@@ -6,6 +6,7 @@ import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Objects;
 
 @Entity
 @Table(name = "lembrete_templates")
@@ -21,8 +22,6 @@ public class LembreteTemplate {
     private LocalTime horario;
     private LocalDate dataInicio;
     private LocalDate dataFim;
-    @Transient
-    public String statusHoje;
 
     @Enumerated(EnumType.STRING)
     private TipoRecorrencia tipoRecorrencia = TipoRecorrencia.NENHUMA;
@@ -45,13 +44,45 @@ public class LembreteTemplate {
         this.cliente         = cliente;
     }
 
-    public void atualizar(DadosAtualizarLembreteTemplate dados) {
+    public void atualizar(DadosAtualizarLembreteTemplate dados, LocalDate hoje) {
+        TipoRecorrencia tipoAnterior = tipoRecorrencia;
+        String diasAnteriores = diasSemana;
+        boolean estavaEncerrado = dataFim != null && dataFim.isBefore(hoje);
+
         if (dados.titulo()          != null) this.titulo          = dados.titulo();
         if (dados.horario()         != null) this.horario         = dados.horario();
         if (dados.dataInicio()      != null) this.dataInicio      = dados.dataInicio();
         if (dados.dataFim()         != null) this.dataFim         = dados.dataFim();
         if (dados.tipoRecorrencia() != null) this.tipoRecorrencia = dados.tipoRecorrencia();
         if (dados.diasSemana()      != null) this.diasSemana      = dados.diasSemana();
+        if (Boolean.TRUE.equals(dados.removerDataFim())) this.dataFim = null;
+
+        boolean mudouTipo = tipoRecorrencia != tipoAnterior;
+        if (mudouTipo && tipoRecorrencia == TipoRecorrencia.NENHUMA) this.dataFim = null;
+
+        // A nova regra nao vale para tras: criaria pendencias em dias que ja passaram
+        boolean mudouRepeticao = mudouTipo
+                || (tipoRecorrencia == TipoRecorrencia.SEMANAL && !Objects.equals(diasSemana, diasAnteriores))
+                || (tipoRecorrencia != TipoRecorrencia.NENHUMA && estavaEncerrado
+                    && (dataFim == null || !dataFim.isBefore(hoje)));
+        if (mudouRepeticao && dataInicio.isBefore(hoje)) this.dataInicio = hoje;
+    }
+
+    /** O motivo de o lembrete não aparecer em dia nenhum, ou null se ele aparece. */
+    public String motivoParaNuncaAparecer() {
+        if (tipoRecorrencia == TipoRecorrencia.SEMANAL
+                && (diasSemana == null || !diasSemana.matches(".*[1-7].*")))
+            return "Escolha ao menos um dia da semana.";
+        if (dataFim != null && dataFim.isBefore(dataInicio))
+            return "A data final já passou ou é anterior ao início. Escolha outra.";
+        if (!apareceNaPrimeiraSemana())
+            return "Nenhum dos dias escolhidos cai entre o início e a data final. Mude os dias ou as datas.";
+        return null;
+    }
+
+    /** Em 7 dias cabem todos os dias da semana: se nenhum serve, os seguintes também não. */
+    private boolean apareceNaPrimeiraSemana() {
+        return dataInicio.datesUntil(dataInicio.plusDays(7)).anyMatch(this::ativoEm);
     }
 
     public boolean ativoEm(LocalDate data) {

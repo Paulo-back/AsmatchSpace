@@ -7,26 +7,30 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface DiarioSintomaRepository extends JpaRepository<DiarioSintoma, Long> {
 
-    List<DiarioSintoma> findAllByClienteId(Long clienteId);
-
     // Método paginado — substitui o findAllByClienteId no listar
-    Page<DiarioSintoma> findAllByClienteIdOrderByDataDesc(Long clienteId, Pageable pageable);
+    // Hora e id desempatam: sem eles, registros do mesmo dia podem repetir ou sumir entre páginas
+    Page<DiarioSintoma> findAllByClienteIdOrderByDataDescHorarioDescIdDesc(Long clienteId, Pageable pageable);
 
     @Query("""
         SELECT d FROM DiarioSintoma d
         WHERE d.cliente.id = :clienteId
         AND d.data BETWEEN :inicio AND :fim
-        ORDER BY d.data ASC
+        ORDER BY d.data ASC, d.horario ASC, d.id ASC
     """)
     List<DiarioSintoma> buscarPorClienteEPeriodo(
             Long clienteId,
             LocalDate inicio,
             LocalDate fim
     );
+
+    Optional<DiarioSintoma> findFirstByClienteIdAndDataAndHorarioAndTituloAndIntensidadeAndDescricao(
+            Long clienteId, LocalDate data, LocalTime horario, String titulo, String intensidade, String descricao);
 }
 

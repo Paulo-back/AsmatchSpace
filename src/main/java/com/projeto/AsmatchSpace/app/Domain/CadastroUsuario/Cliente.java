@@ -1,10 +1,7 @@
 package com.projeto.AsmatchSpace.app.Domain.CadastroUsuario;
 
-import com.projeto.AsmatchSpace.app.Domain.CpfUtil;
 import com.projeto.AsmatchSpace.app.Domain.Usuario.Usuario;
-import com.projeto.AsmatchSpace.app.Domain.Usuario.UsuarioRepository;
 import com.projeto.AsmatchSpace.app.Domain.endereco.Endereco;
-import com.projeto.AsmatchSpace.app.exception.ValidacaoException;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
@@ -33,7 +30,6 @@ public class Cliente {
     private String email;
     private String cpf;
     private String telefone;
-//    private int idade;
     private LocalDate dataNascimento;
     private String sexo;
     @Embedded
@@ -43,7 +39,6 @@ public class Cliente {
     private String alergias;
     private String contatoEmergencia;
     private Boolean ativo;
-//    private String senha;
 
     public Cliente(DadosCadastroCliente dados, Usuario usuario, String cpfNormalizado) {
         this.nome = dados.nome();
@@ -69,8 +64,10 @@ public class Cliente {
         if (dados.telefone() != null)
             this.telefone = dados.telefone();
 
-        if (dados.endereco() != null)
-            this.endereco.atualizarInformacoes(dados.endereco());
+        if (dados.endereco() != null) {
+            if (this.endereco == null) this.endereco = new Endereco(dados.endereco());
+            else this.endereco.atualizarInformacoes(dados.endereco());
+        }
 
         if (dados.sexo() != null)
             this.sexo = dados.sexo();
@@ -84,16 +81,12 @@ public class Cliente {
         if (dados.contatoEmergencia() != null)
             this.contatoEmergencia = dados.contatoEmergencia();
 
-//        if (dados.idade() != null)
-//            this.idade = dados.idade();
         if (dados.dataNascimento() != null)
             this.dataNascimento = dados.dataNascimento();
 
         if (dados.nome() != null)
             this.nome = dados.nome();
-
-        if (dados.cpf() != null)
-            this.cpf = dados.cpf(); // sem validação aqui
+        // O CPF passa pela validação do ClienteService e entra por atualizarCpf
     }
 
 

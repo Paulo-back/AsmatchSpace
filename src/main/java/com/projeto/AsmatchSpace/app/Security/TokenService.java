@@ -9,15 +9,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Date;
 
 @Service
 public class TokenService {
-    @Value("${api.security.token.secret}")
-    private String secret ;
+    private final String secret;
+
+    public TokenService(@Value("${api.security.token.secret}") String secret) {
+        this.secret = secret;
+    }
 
     public String gerarToken(Usuario usuario){
         try {
@@ -44,7 +46,7 @@ public class TokenService {
                     .verify(tokenJWT)
                     .getSubject();
         } catch (JWTVerificationException exception){
-            throw new RuntimeException("Token JWT inválido ou expirdo!"+tokenJWT);
+            throw new RuntimeException("Token JWT inválido ou expirado", exception);
         }
 
     }
@@ -59,7 +61,7 @@ public class TokenService {
 
             return decoded.getClaim("id").asLong();
         } catch (JWTVerificationException exception){
-            throw new RuntimeException("Token JWT inválido ou expirdo!" + tokenJWT);
+            throw new RuntimeException("Token JWT inválido ou expirado", exception);
         }
     }
 
@@ -74,7 +76,7 @@ public class TokenService {
             Date iat = decoded.getIssuedAt();
             return iat != null ? iat.toInstant() : null;
         } catch (JWTVerificationException exception) {
-            throw new RuntimeException("Token JWT inválido ou expirado! " + tokenJWT);
+            throw new RuntimeException("Token JWT inválido ou expirado", exception);
         }
     }
 

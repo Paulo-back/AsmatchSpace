@@ -7,6 +7,7 @@ public record DadosDetalhamentoDiario(
         Long id,
         LocalDate data,
         LocalTime horario,
+        String titulo,
         String intensidade,
         String descricao
 ) {
@@ -15,6 +16,7 @@ public record DadosDetalhamentoDiario(
                 diario.getId(),
                 diario.getData(),
                 diario.getHorario(),
+                diario.getTitulo(),
                 diario.getIntensidade(),
                 diario.getDescricao()
         );

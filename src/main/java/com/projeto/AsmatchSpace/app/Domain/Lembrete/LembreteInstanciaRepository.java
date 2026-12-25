@@ -21,5 +21,8 @@ public interface LembreteInstanciaRepository extends JpaRepository<LembreteInsta
     List<LembreteInstancia> findAllByTemplateIdInAndDataInstanciaBetween(
             List<Long> templateIds, LocalDate inicio, LocalDate fim);
 
+    List<LembreteInstancia> findAllByTemplateIdAndStatusAndDataInstanciaGreaterThanEqual(
+            Long templateId, StatusInstancia status, LocalDate data);
+
     void deleteByTemplateIdAndDataInstanciaGreaterThanEqual(Long templateId, LocalDate data);
 }

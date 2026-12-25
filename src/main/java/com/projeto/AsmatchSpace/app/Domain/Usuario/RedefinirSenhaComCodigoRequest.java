@@ -8,5 +8,6 @@ import jakarta.validation.constraints.Size;
 public record RedefinirSenhaComCodigoRequest(
         @NotBlank @Email String email,
         @NotBlank @Pattern(regexp = "\\d{6}", message = "Código deve ter 6 dígitos") String codigo,
-        @NotBlank @Size(min = 6) String novaSenha
+        @NotBlank(message = "Senha é obrigatória")
+        @Size(min = RegraDeSenha.MINIMO, message = RegraDeSenha.MENSAGEM) String novaSenha
 ) {}

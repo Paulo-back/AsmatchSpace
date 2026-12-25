@@ -3,8 +3,6 @@ package com.projeto.AsmatchSpace.app.Domain.Usuario;
 
 import com.projeto.AsmatchSpace.app.Domain.CadastroUsuario.Cliente;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -33,6 +31,8 @@ public class Usuario implements UserDetails {
     private String codigoRecuperacao;
 
     private java.time.LocalDateTime codigoExpiracao;
+
+    private int codigoTentativas;
 
     private java.time.LocalDateTime senhaAlteradaEm;
 
@@ -81,14 +81,32 @@ public class Usuario implements UserDetails {
         return true;
     }
 
+    /** Conta desativada não entra nem continua usando um token já emitido. */
+    public boolean contaAtiva() {
+        return cliente != null && Boolean.TRUE.equals(cliente.getAtivo());
+    }
+
     public void definirCodigoRecuperacao(String codigo, java.time.LocalDateTime expiracao) {
         this.codigoRecuperacao = codigo;
         this.codigoExpiracao = expiracao;
+        this.codigoTentativas = 0;
     }
 
     public void limparCodigoRecuperacao() {
         this.codigoRecuperacao = null;
         this.codigoExpiracao = null;
+        this.codigoTentativas = 0;
+    }
+
+    /** Conta um erro e cancela o código quando o limite é atingido. */
+    public void registrarErroDeCodigo(int maximoDeTentativas) {
+        if (this.codigoRecuperacao == null) {
+            return;
+        }
+        this.codigoTentativas++;
+        if (this.codigoTentativas >= maximoDeTentativas) {
+            limparCodigoRecuperacao();
+        }
     }
 
     public boolean codigoValido(String codigo) {
